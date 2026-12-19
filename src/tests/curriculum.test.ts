@@ -191,5 +191,17 @@ describe('Language Nuance Detector, Rust Engine & Cheat Codex Export', () => {
 
     // Rejects invalid JSON safely
     expect(useGameStore.getState().importSaveJson('{"bad":true}').ok).toBe(false);
+
+    // Supports resetting a single world without wiping other worlds or XP
+    useGameStore.getState().markStage1Cleared('two-pointers');
+    useGameStore.getState().resetWorld('arrays-hashing');
+    expect(useGameStore.getState().worldProgress['arrays-hashing']).toBeUndefined();
+    expect(useGameStore.getState().worldProgress['two-pointers']?.stage1Cleared).toBe(true);
+
+    // Full reset wipes everything cleanly
+    useGameStore.getState().resetProgress();
+    expect(useGameStore.getState().xp).toBe(0);
+    expect(Object.keys(useGameStore.getState().worldProgress)).toHaveLength(0);
+    expect(useGameStore.getState().blitzHighScore).toBe(0);
   });
 });

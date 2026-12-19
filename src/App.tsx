@@ -63,6 +63,7 @@ export const App: React.FC = () => {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onRestored={() => setView('map')}
+        onReset={() => setView('map')}
       />
     </div>
   );

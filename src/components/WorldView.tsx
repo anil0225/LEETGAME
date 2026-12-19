@@ -6,6 +6,7 @@ import {
   Compass,
   Cpu,
   FastForward,
+  RotateCcw,
   Sparkles,
   Swords,
 } from 'lucide-react';
@@ -39,6 +40,7 @@ export const WorldView: React.FC<Props> = ({
     markStage1Cleared,
     markStage2Cleared,
     completeRustRefresher,
+    resetWorld,
   } = useGameStore();
 
   const progress = worldProgress[world.id];
@@ -55,10 +57,12 @@ export const WorldView: React.FC<Props> = ({
 
   const [stage, setStage] = useState<StageKey>(computeDefaultStage);
   const [stage1JustDone, setStage1JustDone] = useState(false);
+  const [confirmWorldReset, setConfirmWorldReset] = useState(false);
 
   useEffect(() => {
     setStage(computeDefaultStage());
     setStage1JustDone(false);
+    setConfirmWorldReset(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world.id, initialStage, bossSkipMode]);
 
@@ -167,6 +171,43 @@ export const WorldView: React.FC<Props> = ({
             {progress?.stage3Cleared ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <Swords className="h-3.5 w-3.5" />}
             {hasVisualLab ? '3. Coding Boss' : '2. Mist Boss'}
           </button>
+
+          {(progress?.stage1Cleared || progress?.stage2Cleared || progress?.stage3Cleared) && (
+            !confirmWorldReset ? (
+              <button
+                title="Reset only this World's stages, stars & draft code"
+                onClick={() => {
+                  sfx.click(soundEnabled);
+                  setConfirmWorldReset(true);
+                }}
+                className="flex items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset World
+              </button>
+            ) : (
+              <div className="flex items-center gap-1 rounded-xl border border-rose-400/60 bg-rose-950/60 px-2 py-1 text-[11px]">
+                <span className="text-rose-200 font-semibold px-1">Reset {world.name}?</span>
+                <button
+                  onClick={() => {
+                    resetWorld(world.id);
+                    setConfirmWorldReset(false);
+                    setStage1JustDone(false);
+                    setStage(hasVisualLab ? 'stage1' : 'stage2');
+                    sfx.shieldBreak(soundEnabled);
+                  }}
+                  className="rounded-lg bg-rose-500/35 px-2 py-1 font-bold text-rose-100 hover:bg-rose-500/50 cursor-pointer"
+                >
+                  Yes
+                </button>
+                <button
+                  onClick={() => setConfirmWorldReset(false)}
+                  className="rounded-lg bg-slate-800 px-2 py-1 text-slate-300 hover:bg-slate-700 cursor-pointer"
+                >
+                  No
+                </button>
+              </div>
+            )
+          )}
         </div>
       </div>
 

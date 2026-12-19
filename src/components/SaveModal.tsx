@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Copy,
@@ -8,6 +9,7 @@ import {
   RotateCcw,
   Save,
   Star,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -20,6 +22,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onRestored?: () => void;
+  onReset?: () => void;
 }
 
 interface ParsedPreview {
@@ -34,7 +37,7 @@ interface ParsedPreview {
   exportedAt?: string;
 }
 
-export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored }) => {
+export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored, onReset }) => {
   const {
     xp,
     worldProgress,
@@ -53,6 +56,7 @@ export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored }) => {
   const [preview, setPreview] = useState<ParsedPreview | null>(null);
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (!open) return null;
@@ -378,19 +382,75 @@ export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored }) => {
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-800 pt-3">
+        {/* SECTION 3: RESET PROGRESS */}
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-300">
+              <RotateCcw className="h-4 w-4" /> 3. Reset Progress
+            </div>
+            <span className="text-[11px] text-slate-400">Start fresh from 0 XP</span>
+          </div>
+
+          {!confirmingReset ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-400">
+                Wipes all worlds, stars, XP, Blitz 3D records, personal notes, and draft code back to a clean slate.
+              </p>
+              <button
+                onClick={() => {
+                  sfx.click(soundEnabled);
+                  setConfirmingReset(true);
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-500/15 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/25 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Reset Campaign
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-rose-400/60 bg-rose-950/40 p-3.5 space-y-3">
+              <div className="flex items-start gap-2 text-xs text-rose-100">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <div>
+                  <strong>Confirm full reset?</strong> This clears all local progress ({xp} XP, {currentCleared}/{ALL_WORLDS.length} Worlds, {currentStars} Stars). You can download a JSON backup first.
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={handleDownload}
+                  className="flex items-center gap-1.5 rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download Backup First
+                </button>
+                <button
+                  onClick={() => {
+                    resetProgress();
+                    setPreview(null);
+                    setConfirmingReset(false);
+                    sfx.shieldBreak(soundEnabled);
+                    setStatus({ ok: true, text: 'Campaign reset! Starting fresh from 0 XP.' });
+                    onReset?.();
+                  }}
+                  className="flex items-center gap-1.5 rounded-lg border border-rose-400/70 bg-rose-600/35 px-3.5 py-1.5 text-xs font-bold text-rose-100 hover:bg-rose-600/50 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Yes, Reset Everything
+                </button>
+                <button
+                  onClick={() => setConfirmingReset(false)}
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end border-t border-slate-800 pt-3">
           <button
             onClick={() => {
-              resetProgress();
-              setPreview(null);
-              setStatus({ ok: true, text: 'All progress reset to a fresh campaign.' });
+              setConfirmingReset(false);
+              onClose();
             }}
-            className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Campaign
-          </button>
-          <button
-            onClick={onClose}
             className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
           >
             Done

@@ -51,6 +51,7 @@ export interface GameState extends PlayerSaveData {
       blitzHighScore: number;
     };
   };
+  resetWorld: (worldId: WorldId) => void;
   resetProgress: () => void;
 }
 
@@ -326,7 +327,26 @@ export const useGameStore = create<GameState>()(
         }
       },
 
-      resetProgress: () => set({ ...initialSave }),
+      resetWorld: (worldId) =>
+        set((s) => {
+          const nextWorldProgress = { ...s.worldProgress };
+          delete nextWorldProgress[worldId];
+          const nextSavedCode = { ...s.savedCode };
+          delete nextSavedCode[worldId];
+          return {
+            worldProgress: nextWorldProgress,
+            savedCode: nextSavedCode,
+          };
+        }),
+
+      resetProgress: () =>
+        set({
+          ...initialSave,
+          worldProgress: {},
+          discoveredNuances: [...initialSave.discoveredNuances],
+          userNotes: {},
+          savedCode: {},
+        }),
     }),
     {
       name: 'leetgame-save-v1',
