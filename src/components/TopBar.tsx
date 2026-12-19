@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Flame, Map as MapIcon, Settings, Sparkles, Star, Volume2, VolumeX, Zap } from 'lucide-react';
+import { BookOpen, Flame, Map as MapIcon, Save, Sparkles, Star, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { ALL_WORLDS } from '../content/curriculum';
 
@@ -137,10 +137,10 @@ export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings
           </button>
           <button
             onClick={onOpenSettings}
-            title="Save Import/Export & Settings"
-            className="rounded-xl border border-slate-800 bg-slate-950/80 p-2 text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200 cursor-pointer"
+            title="Save / Download or Upload JSON Progress"
+            className="flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:border-cyan-400/60 hover:bg-cyan-500/20 transition cursor-pointer"
           >
-            <Settings className="h-4 w-4" />
+            <Save className="h-3.5 w-3.5" /> Save / Load
           </button>
         </div>
       </div>

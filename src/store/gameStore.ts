@@ -40,7 +40,17 @@ export interface GameState extends PlayerSaveData {
   advanceSimulatedDays: (days: number) => void;
   recordBlitzRun: (score: number, maxStreak: number) => { xpEarned: number; isNewRecord: boolean };
   exportSaveJson: () => string;
-  importSaveJson: (json: string) => { ok: boolean; error?: string };
+  importSaveJson: (json: string) => {
+    ok: boolean;
+    error?: string;
+    summary?: {
+      xp: number;
+      worldsCleared: number;
+      totalStars: number;
+      nuancesCount: number;
+      blitzHighScore: number;
+    };
+  };
   resetProgress: () => void;
 }
 
@@ -244,7 +254,9 @@ export const useGameStore = create<GameState>()(
 
       exportSaveJson: () => {
         const s = get();
-        const payload: PlayerSaveData = {
+        const payload = {
+          app: 'leetgame',
+          exportedAt: new Date().toISOString(),
           version: s.version,
           preferredLanguage: s.preferredLanguage,
           soundEnabled: s.soundEnabled,
@@ -256,6 +268,8 @@ export const useGameStore = create<GameState>()(
           userNotes: s.userNotes,
           savedCode: s.savedCode,
           simulatedDaysOffset: s.simulatedDaysOffset,
+          blitzHighScore: s.blitzHighScore || 0,
+          blitzBestStreak: s.blitzBestStreak || 0,
         };
         return JSON.stringify(payload, null, 2);
       },
@@ -263,20 +277,50 @@ export const useGameStore = create<GameState>()(
       importSaveJson: (json) => {
         try {
           const parsed = JSON.parse(json) as Partial<PlayerSaveData>;
-          if (!parsed || typeof parsed !== 'object' || typeof parsed.xp !== 'number') {
+          if (
+            !parsed ||
+            typeof parsed !== 'object' ||
+            Array.isArray(parsed) ||
+            typeof parsed.xp !== 'number' ||
+            (parsed.worldProgress !== undefined &&
+              (typeof parsed.worldProgress !== 'object' || parsed.worldProgress === null))
+          ) {
             return { ok: false, error: 'Invalid LeetGame save file format.' };
           }
+          const worldProgress = parsed.worldProgress || {};
+          const discoveredNuances = Array.isArray(parsed.discoveredNuances)
+            ? parsed.discoveredNuances
+            : initialSave.discoveredNuances;
+          const blitzHighScore = typeof parsed.blitzHighScore === 'number' ? parsed.blitzHighScore : 0;
+          const blitzBestStreak = typeof parsed.blitzBestStreak === 'number' ? parsed.blitzBestStreak : 0;
+
           set({
             ...initialSave,
             ...parsed,
-            worldProgress: parsed.worldProgress || {},
-            discoveredNuances: Array.isArray(parsed.discoveredNuances)
-              ? parsed.discoveredNuances
-              : initialSave.discoveredNuances,
+            preferredLanguage:
+              parsed.preferredLanguage === 'javascript' ? 'javascript' : 'python',
+            worldProgress,
+            discoveredNuances,
             userNotes: parsed.userNotes || {},
             savedCode: parsed.savedCode || {},
+            blitzHighScore,
+            blitzBestStreak,
           });
-          return { ok: true };
+
+          const progressValues = Object.values(worldProgress);
+          const worldsCleared = progressValues.filter((p) => p?.stage3Cleared).length;
+          const totalStars = progressValues.reduce((acc, p) => acc + (p?.stars || 0), 0);
+
+          return {
+            ok: true,
+            summary: {
+              xp: parsed.xp,
+              worldsCleared,
+              totalStars,
+              nuancesCount: discoveredNuances.length,
+              blitzHighScore,
+            },
+          };
         } catch (err) {
           return { ok: false, error: err instanceof Error ? err.message : 'Failed to parse JSON.' };
         }

@@ -59,7 +59,11 @@ export const App: React.FC = () => {
         {view === 'codex' && <CheatCodexView />}
       </main>
 
-      <SaveModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SaveModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onRestored={() => setView('map')}
+      />
     </div>
   );
 };

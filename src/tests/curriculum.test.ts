@@ -7,6 +7,7 @@ import { generateScaleCase } from '../runners/scaleGenerators';
 import { detectCodeNuances } from '../lib/nuanceDetector';
 import { computeRustPercent, nextStabilityDays } from '../lib/rust';
 import { generateCheatCodexMarkdown } from '../lib/cheatSheetExport';
+import { useGameStore } from '../store/gameStore';
 
 describe('LeetGame Curriculum & DAG Integrity', () => {
   it('contains Act 0 + 16 Pattern Worlds + 4 Fog Gauntlets (21 total)', () => {
@@ -154,5 +155,41 @@ describe('Language Nuance Detector, Rust Engine & Cheat Codex Export', () => {
     expect(md).toContain('Arrays & Hashing');
     expect(md).toContain('Always check comp in seen before insert!');
     expect(md).toContain('Python 3');
+  });
+
+  it('round-trips full player state via JSON export & re-upload import', () => {
+    const store = useGameStore.getState();
+    store.resetProgress();
+    store.setLanguage('javascript');
+    store.markStage1Cleared('arrays-hashing');
+    store.markStage2Cleared('arrays-hashing');
+    store.markStage3Victory('arrays-hashing', { nuanceIds: ['js-sort-lex', 'js-obj-key-coercion'] });
+    store.recordBlitzRun(950, 7);
+    store.setUserNote('arrays-hashing', 'Use Map.has() to avoid 0-index falsy bug');
+    store.saveDraftCode('two-pointers', 'javascript', 'function maxArea(h) { return 42; }');
+
+    const exported = useGameStore.getState().exportSaveJson();
+    expect(exported).toContain('"app": "leetgame"');
+    expect(exported).toContain('"blitzHighScore": 950');
+
+    // Wipe state completely, then re-import JSON
+    useGameStore.getState().resetProgress();
+    expect(useGameStore.getState().xp).toBe(0);
+    expect(useGameStore.getState().blitzHighScore).toBe(0);
+
+    const res = useGameStore.getState().importSaveJson(exported);
+    expect(res.ok).toBe(true);
+    expect(res.summary?.worldsCleared).toBe(1);
+    expect(res.summary?.blitzHighScore).toBe(950);
+
+    const restored = useGameStore.getState();
+    expect(restored.preferredLanguage).toBe('javascript');
+    expect(restored.worldProgress['arrays-hashing']?.stage3Cleared).toBe(true);
+    expect(restored.userNotes['arrays-hashing']).toBe('Use Map.has() to avoid 0-index falsy bug');
+    expect(restored.savedCode['two-pointers']?.javascript).toContain('return 42');
+    expect(restored.blitzBestStreak).toBe(7);
+
+    // Rejects invalid JSON safely
+    expect(useGameStore.getState().importSaveJson('{"bad":true}').ok).toBe(false);
   });
 });
