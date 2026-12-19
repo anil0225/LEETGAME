@@ -6,12 +6,13 @@ import { WorldDefinition, WorldId } from '../../types/game';
 import { useGameStore } from '../../store/gameStore';
 import { computeRustPercent } from '../../lib/rust';
 import { sfx } from '../../lib/audio';
+import { createArcanePipeline, neonCoreMat, obsidianArmorMat } from './arcanePipeline';
+import { buildCitadelMonument } from './arcaneSculptures';
 
 interface Props {
   onSelectWorld: (worldId: WorldId) => void;
 }
 
-// Compute 3D ascending constellation coordinates for all 21 worlds
 function computeWorld3DPosition(world: WorldDefinition): THREE.Vector3 {
   const actOffsets: Record<number, number> = {
     0: -11.5,
@@ -26,13 +27,14 @@ function computeWorld3DPosition(world: WorldDefinition): THREE.Vector3 {
   const count = actWorlds.length;
 
   if (world.isFogGauntlet) {
-    return new THREE.Vector3(baseX + 2.35, 1.35 + world.act * 0.25, 0);
+    return new THREE.Vector3(baseX + 2.35, 1.4 + world.act * 0.25, 0);
   }
 
   const nonFog = actWorlds.filter((w) => !w.isFogGauntlet);
   const nfIdx = nonFog.findIndex((w) => w.id === world.id);
   const nfCount = nonFog.length;
-  const spreadZ = nfCount <= 1 ? 0 : ((nfIdx / (nfCount - 1)) - 0.5) * Math.min(8.4, nfCount * 1.65);
+  const spreadZ =
+    nfCount <= 1 ? 0 : ((nfIdx / (nfCount - 1)) - 0.5) * Math.min(8.4, nfCount * 1.65);
   const arcX = baseX - Math.abs(spreadZ) * 0.16;
   const heightY = Math.sin((idx / Math.max(1, count)) * Math.PI) * 1.0 + (world.act - 1.5) * 0.22;
   return new THREE.Vector3(arcX, heightY, spreadZ);
@@ -40,7 +42,7 @@ function computeWorld3DPosition(world: WorldDefinition): THREE.Vector3 {
 
 export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const { worldProgress, simulatedDaysOffset, soundEnabled } = useGameStore();
+  const { worldProgress, simulatedDaysOffset, soundEnabled, fxQuality = 'ultra' } = useGameStore();
   const [hoveredWorld, setHoveredWorld] = useState<WorldDefinition | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -60,63 +62,83 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
     const container = mountRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    } catch {
+    const pipe = createArcanePipeline(container, {
+      fov: 45,
+      fxQuality,
+      bloomStrength: 0.34,
+      bloomRadius: 0.36,
+      bloomThreshold: 0.76,
+      fogDensity: 0.02,
+    });
+    if (!pipe) {
       setWebglError(true);
       return;
     }
 
-    const width = container.clientWidth || 900;
-    const height = container.clientHeight || 360;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
+    const { renderer, scene, camera } = pipe;
 
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x060a14, 0.022);
-
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
-
-    // Lighting
-    const ambient = new THREE.AmbientLight(0x88bbee, 0.9);
-    scene.add(ambient);
-    const keyLight = new THREE.PointLight(0x22d3ee, 42, 45);
+    // Studio Lighting
+    scene.add(new THREE.AmbientLight(0x88bbee, 0.55));
+    const keyLight = new THREE.PointLight(0x22d3ee, 48, 50);
     keyLight.position.set(-8, 12, 10);
     scene.add(keyLight);
-    const warmLight = new THREE.PointLight(0xf59e0b, 35, 45);
+    const warmLight = new THREE.PointLight(0xf59e0b, 38, 50);
     warmLight.position.set(10, 9, -8);
     scene.add(warmLight);
-    const crimsonLight = new THREE.PointLight(0xf43f5e, 26, 35);
-    crimsonLight.position.set(12, 4, 8);
+    const crimsonLight = new THREE.PointLight(0xf43f5e, 32, 40);
+    crimsonLight.position.set(12, 5, 8);
     scene.add(crimsonLight);
 
-    // Arcane floating base grid + concentric rings
-    const gridHelper = new THREE.GridHelper(38, 38, 0x164e63, 0x0f1d33);
-    gridHelper.position.y = -3.1;
+    const gridHelper = new THREE.GridHelper(40, 40, 0x164e63, 0x0b1526);
+    gridHelper.position.y = -3.3;
     scene.add(gridHelper);
 
-    const ringGeo = new THREE.RingGeometry(12.5, 12.68, 96);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x22d3ee,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.22,
-    });
-    const outerRing = new THREE.Mesh(ringGeo, ringMat);
-    outerRing.rotation.x = -Math.PI / 2;
-    outerRing.position.y = -3.05;
-    scene.add(outerRing);
+    // Floating Hexagonal Sky-Islands with Inverted Crystal Root-Spires
+    const islandSpecs = [
+      { x: -11.5, color: 0xf59e0b, r: 2.2 },
+      { x: -5.4, color: 0x22d3ee, r: 4.2 },
+      { x: 0.6, color: 0x10b981, r: 3.5 },
+      { x: 6.5, color: 0xa78bfa, r: 3.5 },
+      { x: 12.1, color: 0xf43f5e, r: 3.0 },
+    ];
+    for (const isl of islandSpecs) {
+      const hexGeo = new THREE.CylinderGeometry(isl.r, isl.r * 0.78, 0.3, 6);
+      const platform = new THREE.Mesh(hexGeo, obsidianArmorMat(0x0d1629));
+      platform.position.set(isl.x, -2.95, 0);
+      const edge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(hexGeo),
+        new THREE.LineBasicMaterial({ color: isl.color, transparent: true, opacity: 0.65 })
+      );
+      platform.add(edge);
 
-    // Starfield / Arcane Data Particles
-    const starCount = 320;
+      // Inverted crystal keel underneath each sky-island
+      const keel = new THREE.Mesh(
+        new THREE.ConeGeometry(isl.r * 0.65, 1.8, 6),
+        obsidianArmorMat(0x0a1120)
+      );
+      keel.rotation.x = Math.PI;
+      keel.position.y = -1.05;
+      const tipGem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 0),
+        neonCoreMat(isl.color, 1.6)
+      );
+      tipGem.position.y = -2.0;
+      platform.add(keel, tipGem);
+      scene.add(platform);
+    }
+
+    // Arcane Starfield
+    const starCount = 340;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
-    const palette = [new THREE.Color(0x22d3ee), new THREE.Color(0xf59e0b), new THREE.Color(0x10b981), new THREE.Color(0xa78bfa)];
+    const palette = [
+      new THREE.Color(0x22d3ee),
+      new THREE.Color(0xf59e0b),
+      new THREE.Color(0x10b981),
+      new THREE.Color(0xa78bfa),
+    ];
     for (let i = 0; i < starCount; i++) {
-      starPositions[i * 3] = (Math.random() - 0.5) * 44;
+      starPositions[i * 3] = (Math.random() - 0.5) * 46;
       starPositions[i * 3 + 1] = (Math.random() - 0.35) * 18;
       starPositions[i * 3 + 2] = (Math.random() - 0.5) * 32;
       const c = palette[i % palette.length];
@@ -127,28 +149,28 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
-    const starMat = new THREE.PointsMaterial({
-      size: 0.14,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.85,
-    });
-    const stars = new THREE.Points(starGeo, starMat);
+    const stars = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ size: 0.14, vertexColors: true, transparent: true, opacity: 0.85 })
+    );
     scene.add(stars);
 
-    // Build World 3D Crystals
+    // Build Sculpted 3D Architectural Monuments for all 21 Worlds
     const posMap = new Map<WorldId, THREE.Vector3>();
     const clickableMeshes: THREE.Mesh[] = [];
     const nodeGroups: {
       world: WorldDefinition;
       group: THREE.Group;
-      core: THREE.Mesh;
+      monument: THREE.Group;
       halo: THREE.Mesh;
       baseY: number;
       phase: number;
       unlocked: boolean;
       isRec: boolean;
     }[] = [];
+
+    const hitGeo = new THREE.SphereGeometry(0.95, 8, 8);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
     for (let i = 0; i < ALL_WORLDS.length; i++) {
       const world = ALL_WORLDS[i];
@@ -165,85 +187,42 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
       group.position.copy(pos);
 
       let colorHex = 0x334155;
-      let emissiveHex = 0x0f172a;
-      if (!unlocked) {
-        colorHex = 0x1e293b;
-        emissiveHex = 0x090d16;
-      } else if (world.isFogGauntlet) {
-        colorHex = cleared ? 0x10b981 : 0xf43f5e;
-        emissiveHex = cleared ? 0x065f46 : 0x9f1239;
-      } else if (rust >= 15) {
-        colorHex = 0xf97316;
-        emissiveHex = 0x9a3412;
-      } else if (cleared) {
-        colorHex = 0x10b981;
-        emissiveHex = 0x065f46;
-      } else if (isRec) {
-        colorHex = 0x22d3ee;
-        emissiveHex = 0x0891b2;
-      } else if (world.isOptionalPrologue) {
-        colorHex = 0xf59e0b;
-        emissiveHex = 0x92400e;
-      } else {
-        colorHex = 0x38bdf8;
-        emissiveHex = 0x0e7490;
-      }
+      if (!unlocked) colorHex = 0x263248;
+      else if (world.isFogGauntlet) colorHex = cleared ? 0x10b981 : 0xf43f5e;
+      else if (rust >= 15) colorHex = 0xf97316;
+      else if (cleared) colorHex = 0x10b981;
+      else if (isRec) colorHex = 0x22d3ee;
+      else if (world.isOptionalPrologue) colorHex = 0xf59e0b;
+      else colorHex = 0x38bdf8;
 
-      const geo = world.isFogGauntlet
-        ? new THREE.TorusKnotGeometry(0.55, 0.16, 64, 10)
-        : world.isOptionalPrologue
-          ? new THREE.DodecahedronGeometry(0.62, 0)
-          : new THREE.OctahedronGeometry(0.62, 0);
+      const monument = buildCitadelMonument(world, colorHex, unlocked);
+      group.add(monument);
 
-      const mat = new THREE.MeshStandardMaterial({
-        color: colorHex,
-        emissive: emissiveHex,
-        emissiveIntensity: isRec ? 1.3 : unlocked ? 0.75 : 0.2,
-        roughness: 0.25,
-        metalness: 0.7,
-        flatShading: true,
-      });
+      // Invisible generous raycast hitbox
+      const hitbox = new THREE.Mesh(hitGeo, hitMat);
+      hitbox.userData = { worldId: world.id, unlocked };
+      clickableMeshes.push(hitbox);
+      group.add(hitbox);
 
-      const core = new THREE.Mesh(geo, mat);
-      core.userData = { worldId: world.id, unlocked };
-      clickableMeshes.push(core);
-      group.add(core);
-
-      // Wireframe cage
-      const wire = new THREE.LineSegments(
-        new THREE.EdgesGeometry(geo),
-        new THREE.LineBasicMaterial({
-          color: unlocked ? colorHex : 0x334155,
+      // Orbiting Status Halo
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(world.isFogGauntlet ? 1.05 : 0.92, 0.032, 8, 40),
+        new THREE.MeshBasicMaterial({
+          color: isRec ? 0x22d3ee : cleared ? 0xfbbf24 : world.isFogGauntlet ? 0xf43f5e : 0x38bdf8,
           transparent: true,
-          opacity: unlocked ? 0.65 : 0.25,
+          opacity: isRec ? 0.95 : unlocked ? 0.45 : 0.12,
         })
       );
-      wire.scale.setScalar(1.06);
-      core.add(wire);
-
-      // Orbiting Halo Ring
-      const haloGeo = new THREE.TorusGeometry(world.isFogGauntlet ? 1.05 : 0.92, 0.028, 8, 42);
-      const haloMat = new THREE.MeshBasicMaterial({
-        color: isRec ? 0x22d3ee : cleared ? 0xfbbf24 : world.isFogGauntlet ? 0xf43f5e : 0x38bdf8,
-        transparent: true,
-        opacity: isRec ? 0.9 : unlocked ? 0.45 : 0.1,
-      });
-      const halo = new THREE.Mesh(haloGeo, haloMat);
       halo.rotation.x = Math.PI / 2.2;
       group.add(halo);
 
-      // Vertical tether beam down to floor grid
-      const beamGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, -0.7, 0),
-        new THREE.Vector3(0, -3.1 - pos.y, 0),
-      ]);
+      // Vertical tether down to sky-island
       const beam = new THREE.Line(
-        beamGeo,
-        new THREE.LineBasicMaterial({
-          color: colorHex,
-          transparent: true,
-          opacity: unlocked ? 0.28 : 0.08,
-        })
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, -0.5, 0),
+          new THREE.Vector3(0, -2.95 - pos.y, 0),
+        ]),
+        new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: unlocked ? 0.35 : 0.08 })
       );
       group.add(beam);
 
@@ -251,7 +230,7 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
       nodeGroups.push({
         world,
         group,
-        core,
+        monument,
         halo,
         baseY: pos.y,
         phase: i * 0.55,
@@ -260,38 +239,15 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
       });
     }
 
-    // Floating Hexagonal Act Island Platforms (Act 0 -> Act IV)
-    const islandSpecs = [
-      { x: -11.5, color: 0xf59e0b, r: 2.1 },
-      { x: -5.4, color: 0x22d3ee, r: 4.1 },
-      { x: 0.6, color: 0x10b981, r: 3.4 },
-      { x: 6.5, color: 0xa78bfa, r: 3.4 },
-      { x: 12.1, color: 0xf43f5e, r: 2.9 },
-    ];
-    for (const isl of islandSpecs) {
-      const hexGeo = new THREE.CylinderGeometry(isl.r, isl.r * 0.78, 0.28, 6);
-      const hexMat = new THREE.MeshStandardMaterial({
-        color: 0x0b1324,
-        emissive: isl.color,
-        emissiveIntensity: 0.18,
-        transparent: true,
-        opacity: 0.72,
-        metalness: 0.7,
-        roughness: 0.3,
-      });
-      const platform = new THREE.Mesh(hexGeo, hexMat);
-      platform.position.set(isl.x, -2.95, 0);
-      const edge = new THREE.LineSegments(
-        new THREE.EdgesGeometry(hexGeo),
-        new THREE.LineBasicMaterial({ color: isl.color, transparent: true, opacity: 0.45 })
-      );
-      platform.add(edge);
-      scene.add(platform);
-    }
-
     // Prerequisite Energy Conduits + Animated Flowing Energy Pulse Orbs
-    const pulseOrbs: { mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; offset: number; speed: number }[] = [];
+    const pulseOrbs: {
+      mesh: THREE.Mesh;
+      curve: THREE.QuadraticBezierCurve3;
+      offset: number;
+      speed: number;
+    }[] = [];
     const pulseGeo = new THREE.SphereGeometry(0.11, 8, 8);
+
     for (const world of ALL_WORLDS) {
       const toPos = posMap.get(world.id);
       if (!toPos) continue;
@@ -299,29 +255,28 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
         const fromPos = posMap.get(reqId);
         if (!fromPos) continue;
         const mid = fromPos.clone().lerp(toPos, 0.5);
-        mid.y += 0.65;
+        mid.y += 0.68;
         const curve = new THREE.QuadraticBezierCurve3(fromPos, mid, toPos);
-        const pts = curve.getPoints(20);
-        const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(22));
         const active = Boolean(worldProgress[reqId]?.stage3Cleared);
         const lineMat = new THREE.LineBasicMaterial({
           color: active ? 0x10b981 : world.isFogGauntlet ? 0x9f1239 : 0x1e3a5f,
           transparent: true,
-          opacity: active ? 0.8 : 0.35,
+          opacity: active ? 0.85 : 0.35,
         });
         scene.add(new THREE.Line(lineGeo, lineMat));
         if (active) {
           const orb = new THREE.Mesh(
             pulseGeo,
-            new THREE.MeshBasicMaterial({ color: world.isFogGauntlet ? 0xf43f5e : 0x34d399 })
+            neonCoreMat(world.isFogGauntlet ? 0xf43f5e : 0x34d399, 2.2)
           );
           scene.add(orb);
-          pulseOrbs.push({ mesh: orb, curve, offset: Math.random(), speed: 0.25 + Math.random() * 0.15 });
+          pulseOrbs.push({ mesh: orb, curve, offset: Math.random(), speed: 0.26 + Math.random() * 0.14 });
         }
       }
     }
 
-    // Orbit Drag + Raycasting Interaction
+    // Orbit Drag + Raycasting
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2(-99, -99);
     let dragging = false;
@@ -329,7 +284,6 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
     let prevX = 0;
     let prevY = 0;
     let hoveredId: WorldId | null = null;
-
     const currentCam = { ...camTargetRef.current };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -394,15 +348,10 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
 
     const onResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 900;
-      const h = container.clientHeight || 360;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      pipe.resize(container.clientWidth || 900, container.clientHeight || 380);
     };
     window.addEventListener('resize', onResize);
 
-    // Animation Loop
     let rafId = 0;
     const clock = new THREE.Clock();
 
@@ -414,7 +363,6 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
         camTargetRef.current.azimuth += 0.0018;
       }
 
-      // Smooth camera interpolation
       currentCam.azimuth += (camTargetRef.current.azimuth - currentCam.azimuth) * 0.08;
       currentCam.elevation += (camTargetRef.current.elevation - currentCam.elevation) * 0.08;
       currentCam.distance += (camTargetRef.current.distance - currentCam.distance) * 0.08;
@@ -428,11 +376,10 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
       );
       camera.lookAt(currentCam.lookX, 0.2, 0);
 
-      // Raycast hover
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(clickableMeshes, false);
       const nextHoveredId =
-        hits.length > 0 ? ((hits[0].object.userData as { worldId: WorldId }).worldId) : null;
+        hits.length > 0 ? (hits[0].object.userData as { worldId: WorldId }).worldId : null;
       if (nextHoveredId !== hoveredId) {
         hoveredId = nextHoveredId;
         const found = ALL_WORLDS.find((w) => w.id === nextHoveredId) || null;
@@ -440,26 +387,21 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
         renderer.domElement.style.cursor = found ? 'pointer' : dragging ? 'grabbing' : 'grab';
       }
 
-      // Animate crystals, rings, and stars
       for (const item of nodeGroups) {
         const isHov = item.world.id === hoveredId;
         item.group.position.y = item.baseY + Math.sin(t * 1.6 + item.phase) * 0.16;
-        item.core.rotation.y = t * (item.world.isFogGauntlet ? 0.9 : 0.55) + item.phase;
-        item.core.rotation.x = Math.sin(t * 0.6 + item.phase) * 0.22;
+        item.monument.rotation.y = t * (item.world.isFogGauntlet ? 0.75 : 0.45) + item.phase;
         item.halo.rotation.z = t * (item.isRec ? 1.8 : 0.7);
-        const targetScale = isHov ? 1.32 : item.isRec ? 1.12 + Math.sin(t * 4) * 0.06 : 1.0;
-        item.core.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.14);
+        const targetScale = isHov ? 1.28 : item.isRec ? 1.12 + Math.sin(t * 4) * 0.06 : 1.0;
+        item.monument.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.14);
       }
 
-      stars.rotation.y = t * 0.025;
-      outerRing.rotation.z = -t * 0.08;
-
+      stars.rotation.y = t * 0.022;
       for (const po of pulseOrbs) {
-        const u = (t * po.speed + po.offset) % 1;
-        po.mesh.position.copy(po.curve.getPoint(u));
+        po.mesh.position.copy(po.curve.getPoint((t * po.speed + po.offset) % 1));
       }
 
-      renderer.render(scene, camera);
+      pipe.render();
     };
 
     animate();
@@ -471,9 +413,9 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
       window.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
-      renderer.dispose();
+      pipe.dispose();
     };
-  }, [worldProgress, simulatedDaysOffset, recommended?.id, onSelectWorld, soundEnabled]);
+  }, [worldProgress, simulatedDaysOffset, recommended?.id, onSelectWorld, soundEnabled, fxQuality]);
 
   const focusAct = (lookX: number, dist: number) => {
     setAutoRotate(false);
@@ -483,13 +425,10 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
     camTargetRef.current.elevation = 0.38;
   };
 
-  if (webglError) {
-    return null;
-  }
+  if (webglError) return null;
 
   return (
     <div className="arcane-panel relative overflow-hidden rounded-2xl border border-cyan-500/30">
-      {/* Top Floating Controls */}
       <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-[#060a14]/80 px-3 py-1.5 backdrop-blur-md">
           <Compass className="h-4 w-4 text-cyan-400" />
@@ -497,7 +436,7 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
             3D ARCANE CITADEL
           </span>
           <span className="hidden sm:inline text-[10px] text-slate-400">
-            • Drag to orbit • Scroll to zoom • Click any glowing crystal
+            • Drag to orbit • Scroll to zoom • Click any monument
           </span>
         </div>
 
@@ -529,17 +468,13 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
         </div>
       </div>
 
-      {/* Three.js Canvas Mount */}
       <div ref={mountRef} className="h-[340px] sm:h-[380px] w-full select-none" />
 
-      {/* Bottom Hover Inspector HUD */}
       <div className="pointer-events-none absolute bottom-3 left-4 right-4 z-10 flex flex-wrap items-end justify-between gap-3">
         {hoveredWorld ? (
           <div className="rounded-xl border border-cyan-400/50 bg-[#060b16]/90 px-4 py-2.5 backdrop-blur-md arcane-glow-cyan">
             <div className="flex items-center gap-2">
-              <span className="font-display text-sm font-bold text-slate-100">
-                {hoveredWorld.name}
-              </span>
+              <span className="font-display text-sm font-bold text-slate-100">{hoveredWorld.name}</span>
               {!isWorldUnlocked(hoveredWorld, worldProgress) ? (
                 <span className="flex items-center gap-1 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
                   <Lock className="h-3 w-3" /> Locked

@@ -17,6 +17,8 @@ export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings
     setLanguage,
     soundEnabled,
     toggleSound,
+    fxQuality = 'ultra',
+    toggleFxQuality,
     xp,
     streakDays,
     worldProgress,
@@ -147,6 +149,18 @@ export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings
               JS
             </button>
           </div>
+
+          <button
+            onClick={toggleFxQuality}
+            title="Toggle 3D Bloom & Reflections (Ultra vs Lite performance mode)"
+            className={`hidden md:flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono-code text-[11px] font-bold transition cursor-pointer ${
+              fxQuality === 'ultra'
+                ? 'border-violet-400/45 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25'
+                : 'border-slate-800 bg-slate-950/80 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            3D: {fxQuality === 'ultra' ? 'ULTRA' : 'LITE'}
+          </button>
 
           <button
             onClick={toggleSound}

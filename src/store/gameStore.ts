@@ -65,6 +65,7 @@ export interface GameState extends PlayerSaveData {
   recordInterviewSession: (record: InterviewRecord) => { xpEarned: number };
   markStoryActSeen: (act: ActId) => void;
   equipSigilSkin: (skin: SigilSkinId) => void;
+  toggleFxQuality: () => void;
   markSyntaxDrillCleared: (drillId: string) => void;
   exportSaveJson: () => string;
   importSaveJson: (json: string) => {
@@ -101,6 +102,7 @@ const initialSave: PlayerSaveData = {
   seenStoryActs: [],
   equippedSigilSkin: 'initiate',
   syntaxDrillsCleared: [],
+  fxQuality: 'ultra',
 };
 
 function bumpStreak(state: PlayerSaveData): Partial<PlayerSaveData> {
@@ -363,6 +365,9 @@ export const useGameStore = create<GameState>()(
 
       equipSigilSkin: (skin) => set({ equippedSigilSkin: skin }),
 
+      toggleFxQuality: () =>
+        set((s) => ({ fxQuality: s.fxQuality === 'lite' ? 'ultra' : 'lite' })),
+
       markSyntaxDrillCleared: (drillId) =>
         set((s) => {
           const prev = s.syntaxDrillsCleared || [];
@@ -397,6 +402,7 @@ export const useGameStore = create<GameState>()(
           seenStoryActs: s.seenStoryActs || [],
           equippedSigilSkin: s.equippedSigilSkin || 'initiate',
           syntaxDrillsCleared: s.syntaxDrillsCleared || [],
+          fxQuality: s.fxQuality || 'ultra',
         };
         return JSON.stringify(payload, null, 2);
       },

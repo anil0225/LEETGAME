@@ -4,6 +4,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquareQuote, Shield, ShieldCheck, ShieldX, Swords } from 'lucide-react';
 import { BossEncounter, BossRunResult, SigilSkinId, WorldDefinition } from '../../types/game';
 import { FOG_BOSS_PORTRAITS, getBossDialogue } from '../../content/storyCampaign';
+import { useGameStore } from '../../store/gameStore';
+import { createArcanePipeline, createFresnelShieldMaterial, neonCoreMat } from './arcanePipeline';
+import {
+  buildBitFamiliar,
+  buildBossConstruct,
+  buildRunesmithHero,
+  getBossArchetype,
+} from './arcaneSculptures';
 
 interface Props {
   world: WorldDefinition;
@@ -44,13 +52,16 @@ export const Boss3DStage: React.FC<Props> = ({
   result,
   runCounter,
 }) => {
+  const fxQuality = useGameStore((s) => s.fxQuality || 'ultra');
   const activeBoss = bossOverride || world.boss;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [callouts, setCallouts] = useState<FloatingCallout[]>([]);
   const [edgeFlash, setEdgeFlash] = useState<'none' | 'emerald' | 'crimson'>('none');
 
-  const dialogue = activeBoss.dialogue || getBossDialogue(world.id, activeBoss.bossName, activeBoss.expectedComplexity.time);
+  const dialogue =
+    activeBoss.dialogue ||
+    getBossDialogue(world.id, activeBoss.bossName, activeBoss.expectedComplexity.time);
   const [bossQuote, setBossQuote] = useState<string>(dialogue.onIntro);
   const fogPortrait = !bossOverride ? FOG_BOSS_PORTRAITS[world.id] : undefined;
 
@@ -59,7 +70,7 @@ export const Boss3DStage: React.FC<Props> = ({
     shieldStates: [false, false, false] as [boolean, boolean, boolean],
     slain: false,
     shake: 0,
-    bossFlashCrimson: 0,
+    bossImpact: 0,
     shockwaveT: -1,
     triggerBurstQueue: [] as { color: number; count: number; spread: number }[],
     triggerBolts: 0,
@@ -68,7 +79,7 @@ export const Boss3DStage: React.FC<Props> = ({
   useEffect(() => {
     stateRef.current.running = running;
     if (running) {
-      stateRef.current.triggerBolts = 7;
+      stateRef.current.triggerBolts = 8;
     }
   }, [running]);
 
@@ -85,22 +96,22 @@ export const Boss3DStage: React.FC<Props> = ({
     const baseId = Date.now();
 
     if (s1) {
-      stateRef.current.triggerBurstQueue.push({ color: 0x22d3ee, count: 42, spread: 0.14 });
-      newCallouts.push({ id: baseId + 1, text: 'SHIELD I BROKEN! -333', color: 'text-cyan-300', x: 52, y: 26 });
+      stateRef.current.triggerBurstQueue.push({ color: 0x22d3ee, count: 48, spread: 0.16 });
+      newCallouts.push({ id: baseId + 1, text: 'HEX SHIELD I SHATTERED! -333', color: 'text-cyan-300', x: 54, y: 26 });
     }
     if (s2) {
-      stateRef.current.triggerBurstQueue.push({ color: 0xf59e0b, count: 48, spread: 0.16 });
-      newCallouts.push({ id: baseId + 2, text: 'EDGE SHIELD SHATTERED! -333', color: 'text-amber-300', x: 60, y: 42 });
+      stateRef.current.triggerBurstQueue.push({ color: 0xf59e0b, count: 54, spread: 0.19 });
+      newCallouts.push({ id: baseId + 2, text: 'EDGE DOME CRACKED! -333', color: 'text-amber-300', x: 60, y: 42 });
     }
     if (s3) {
-      stateRef.current.triggerBurstQueue.push({ color: 0x10b981, count: 160, spread: 0.3 });
-      stateRef.current.shake = 0.6;
+      stateRef.current.triggerBurstQueue.push({ color: 0x10b981, count: 165, spread: 0.34 });
+      stateRef.current.shake = 0.62;
       setBossQuote(dialogue.onDefeat);
       setEdgeFlash('emerald');
-      newCallouts.push({ id: baseId + 3, text: 'BOSS OBLITERATED! ★ CRIT!', color: 'text-emerald-300', x: 55, y: 58 });
+      newCallouts.push({ id: baseId + 3, text: 'BOSS OBLITERATED! ★ CRIT!', color: 'text-emerald-300', x: 56, y: 58 });
     } else {
-      stateRef.current.shake = s1 || s2 ? 0.3 : 0.22;
-      stateRef.current.bossFlashCrimson = 1.0;
+      stateRef.current.shake = s1 || s2 ? 0.32 : 0.24;
+      stateRef.current.bossImpact = 1.0;
       stateRef.current.shockwaveT = 0;
       setBossQuote(s1 || s2 ? dialogue.onShieldCrack : dialogue.onDeflect);
       setEdgeFlash('crimson');
@@ -108,7 +119,7 @@ export const Boss3DStage: React.FC<Props> = ({
         ? 'CORRECTNESS SHIELD HELD!'
         : !s2
           ? 'DEFLECTED BY EDGE SHIELD!'
-          : 'SCALE SHIELD HELD — OPTIMIZE BIG-O!';
+          : 'SCALE DOME HELD — OPTIMIZE BIG-O!';
       newCallouts.push({ id: baseId + 4, text: blocker, color: 'text-rose-300', x: 56, y: 54 });
     }
 
@@ -127,7 +138,7 @@ export const Boss3DStage: React.FC<Props> = ({
       shieldStates: [false, false, false],
       slain: false,
       shake: 0,
-      bossFlashCrimson: 0,
+      bossImpact: 0,
       shockwaveT: -1,
       triggerBurstQueue: [],
       triggerBolts: 0,
@@ -140,116 +151,32 @@ export const Boss3DStage: React.FC<Props> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    } catch {
+    const pipe = createArcanePipeline(container, {
+      fov: 38,
+      fxQuality,
+      bloomStrength: 0.30,
+      bloomRadius: 0.35,
+      bloomThreshold: 0.78,
+      fogDensity: 0.018,
+    });
+    if (!pipe) {
       setWebglError(true);
       return;
     }
 
-    const width = container.clientWidth || 860;
-    const height = container.clientHeight || 215;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
+    const { renderer, scene, camera } = pipe;
+    camera.position.set(0, 1.55, 8.2);
+    camera.lookAt(-0.35, 0.1, 0);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 80);
-    camera.position.set(0, 1.85, 9.8);
-    camera.lookAt(0, 0.1, 0);
+    // Three-point Arcane Studio Lighting + Crisp Front Fill for sculpted armor facets
+    scene.add(new THREE.AmbientLight(0x94c5f8, 0.75));
+    const frontKey = new THREE.DirectionalLight(0xe0f2fe, 1.45);
+    frontKey.position.set(1.5, 4.5, 7.5);
+    scene.add(frontKey);
 
-    scene.add(new THREE.AmbientLight(0x88bbee, 0.95));
-    const leftLight = new THREE.PointLight(0x22d3ee, 30, 24);
-    leftLight.position.set(-5, 3, 4);
-    scene.add(leftLight);
-    const rightLight = new THREE.PointLight(world.isFogGauntlet ? 0xf43f5e : 0xf59e0b, 34, 24);
-    rightLight.position.set(4, 3, 4);
-    scene.add(rightLight);
-
-    const grid = new THREE.GridHelper(22, 22, 0x164e63, 0x0c172a);
-    grid.position.y = -2.0;
-    scene.add(grid);
-
-    // Boss Arcane Floor Rune Ring
-    const floorSigil = new THREE.Mesh(
-      new THREE.RingGeometry(1.9, 2.08, 6),
-      new THREE.MeshBasicMaterial({
-        color: world.isFogGauntlet ? 0xf43f5e : 0x22d3ee,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.35,
-      })
-    );
-    floorSigil.rotation.x = -Math.PI / 2;
-    floorSigil.position.set(2.3, -1.96, 0);
-    scene.add(floorSigil);
-
-    // Player Arcane Sigil (Evolves with equippedSigilSkin!)
-    const playerGroup = new THREE.Group();
-    playerGroup.position.set(-4.3, 0, 0);
-
-    const skinGeo =
-      sigilSkin === 'grand-cipher'
-        ? new THREE.TorusKnotGeometry(0.54, 0.16, 64, 10)
-        : sigilSkin === 'aether-torus'
-          ? new THREE.TorusKnotGeometry(0.48, 0.14, 48, 8)
-          : sigilSkin === 'yggdrasil-crown'
-            ? new THREE.DodecahedronGeometry(0.68, 0)
-            : sigilSkin === 'prism-weaver'
-              ? new THREE.IcosahedronGeometry(0.66, 0)
-              : new THREE.OctahedronGeometry(0.65, 0);
-
-    const skinColor =
-      sigilSkin === 'grand-cipher'
-        ? 0xfbbf24
-        : sigilSkin === 'aether-torus'
-          ? 0xa78bfa
-          : sigilSkin === 'yggdrasil-crown'
-            ? 0x10b981
-            : 0x22d3ee;
-
-    const playerCore = new THREE.Mesh(
-      skinGeo,
-      new THREE.MeshStandardMaterial({
-        color: skinColor,
-        emissive: skinColor,
-        emissiveIntensity: 0.9,
-        metalness: 0.65,
-        roughness: 0.2,
-        flatShading: true,
-      })
-    );
-    const playerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.04, 8, 36),
-      new THREE.MeshBasicMaterial({ color: skinColor, transparent: true, opacity: 0.8 })
-    );
-    playerGroup.add(playerCore, playerRing);
-
-    if (sigilSkin !== 'initiate') {
-      const outerRing = new THREE.Mesh(
-        new THREE.TorusGeometry(1.18, 0.03, 8, 36),
-        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 })
-      );
-      outerRing.rotation.x = Math.PI / 2;
-      playerGroup.add(outerRing);
-    }
-    scene.add(playerGroup);
-
-    // Procedural Boss Entity
-    const bossGroup = new THREE.Group();
-    bossGroup.position.set(2.3, 0.1, 0);
-
-    const bossGeo = world.isFogGauntlet
-      ? new THREE.TorusKnotGeometry(1.0, 0.28, 72, 12)
-      : world.act === 1
-        ? new THREE.IcosahedronGeometry(1.15, 0)
-        : world.act === 2
-          ? new THREE.OctahedronGeometry(1.2, 0)
-          : world.act === 3
-            ? new THREE.DodecahedronGeometry(1.18, 0)
-            : new THREE.TorusKnotGeometry(0.92, 0.26, 64, 10);
+    const keyHero = new THREE.PointLight(0x22d3ee, 28, 22);
+    keyHero.position.set(-4.5, 3.6, 4.5);
+    scene.add(keyHero);
 
     const baseBossColor = world.isFogGauntlet
       ? 0xf43f5e
@@ -261,41 +188,98 @@ export const Boss3DStage: React.FC<Props> = ({
             ? 0xa78bfa
             : 0x38bdf8;
 
-    const bossMat = new THREE.MeshStandardMaterial({
-      color: baseBossColor,
-      emissive: baseBossColor,
-      emissiveIntensity: 0.55,
-      metalness: 0.72,
-      roughness: 0.22,
-      flatShading: true,
-    });
-    const bossCore = new THREE.Mesh(bossGeo, bossMat);
-    const bossWire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(bossGeo),
-      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.34 })
+    const keyBoss = new THREE.PointLight(baseBossColor, 34, 24);
+    keyBoss.position.set(3.8, 3.5, 4.8);
+    scene.add(keyBoss);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.25);
+    rimLight.position.set(0, 8, -7);
+    scene.add(rimLight);
+
+    // Arena Grid + Glowing Floor Pedestals
+    const grid = new THREE.GridHelper(28, 28, 0x164e63, 0x0b1526);
+    grid.position.y = -2.05;
+    scene.add(grid);
+
+    const heroPad = new THREE.Mesh(
+      new THREE.RingGeometry(1.05, 1.22, 6),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
     );
-    bossWire.scale.setScalar(1.04);
-    bossCore.add(bossWire);
-    bossGroup.add(bossCore);
+    heroPad.rotation.x = -Math.PI / 2;
+    heroPad.position.set(-3.15, -2.0, 0);
+    scene.add(heroPad);
 
-    // 3 Orbiting 3D Shield Rings
-    const shieldConfigs = [
-      { radius: 1.75, color: 0x22d3ee, tiltX: 0.55, tiltZ: 0.25 },
-      { radius: 2.08, color: 0xf59e0b, tiltX: -0.6, tiltZ: -0.4 },
-      { radius: 2.42, color: 0xa78bfa, tiltX: 0.9, tiltZ: 0.75 },
+    const bossPad = new THREE.Mesh(
+      new THREE.RingGeometry(2.15, 2.35, 6),
+      new THREE.MeshBasicMaterial({ color: baseBossColor, side: THREE.DoubleSide, transparent: true, opacity: 0.48 })
+    );
+    bossPad.rotation.x = -Math.PI / 2;
+    bossPad.position.set(1.95, -2.0, 0);
+    scene.add(bossPad);
+
+    // Ambient floating dust runes
+    const dustCount = 90;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 18;
+      dustPos[i * 3 + 1] = Math.random() * 6 - 1.8;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 10;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dust = new THREE.Points(
+      dustGeo,
+      new THREE.PointsMaterial({ color: 0x67e8f9, size: 0.08, transparent: true, opacity: 0.65 })
+    );
+    scene.add(dust);
+
+    // 1. Articulated Runesmith Hero + Orbiting Bit Familiar (Left)
+    const heroRig = buildRunesmithHero(sigilSkin);
+    heroRig.group.position.set(-3.15, -0.35, 0);
+    heroRig.group.scale.setScalar(1.18);
+    scene.add(heroRig.group);
+
+    const bitRig = buildBitFamiliar();
+    bitRig.group.position.set(-2.05, 0.95, 0.85);
+    scene.add(bitRig.group);
+
+    // 2. Articulated Boss Construct (Right)
+    const archetype = getBossArchetype(world);
+    const bossAnchor = new THREE.Group();
+    bossAnchor.position.set(1.95, 0.0, 0);
+    const bossRig = buildBossConstruct(archetype, baseBossColor);
+    bossAnchor.add(bossRig.group);
+
+    // 3 Concentric Translucent GLSL Fresnel Hex Energy Shield Domes
+    const shieldSpecs = [
+      { radius: 1.75, color: 0x22d3ee, opacity: 0.36 },
+      { radius: 2.08, color: 0xf59e0b, opacity: 0.30 },
+      { radius: 2.40, color: 0xa78bfa, opacity: 0.25 },
     ];
-    const shieldMeshes = shieldConfigs.map((sc) => {
-      const m = new THREE.Mesh(
-        new THREE.TorusGeometry(sc.radius, 0.055, 10, 56),
-        new THREE.MeshBasicMaterial({ color: sc.color, transparent: true, opacity: 0.85 })
+    const shieldDomes = shieldSpecs.map((sc) => {
+      const domeGroup = new THREE.Group();
+      const domeGeo = new THREE.IcosahedronGeometry(sc.radius, 1);
+      const shaderMat = createFresnelShieldMaterial(sc.color, sc.opacity);
+      const domeMesh = new THREE.Mesh(domeGeo, shaderMat);
+      const hexWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(domeGeo),
+        new THREE.LineBasicMaterial({ color: sc.color, transparent: true, opacity: 0.22 })
       );
-      m.rotation.set(sc.tiltX, 0, sc.tiltZ);
-      bossGroup.add(m);
-      return m;
+      hexWire.scale.setScalar(1.005);
+      domeGroup.add(domeMesh, hexWire);
+      bossAnchor.add(domeGroup);
+      return { group: domeGroup, shaderMat };
     });
 
-    // Jagged 3D Arcane Lightning Arc bridging Player -> Boss while casting
-    const arcPtsCount = 14;
+    const shockwave = new THREE.Mesh(
+      new THREE.RingGeometry(0.65, 0.92, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+    );
+    bossAnchor.add(shockwave);
+    scene.add(bossAnchor);
+
+    // Jagged 3D Arcane Lightning Arc
+    const arcPtsCount = 16;
     const arcPositions = new Float32Array(arcPtsCount * 3);
     const arcGeo = new THREE.BufferGeometry();
     arcGeo.setAttribute('position', new THREE.BufferAttribute(arcPositions, 3));
@@ -303,31 +287,26 @@ export const Boss3DStage: React.FC<Props> = ({
     const lightningArc = new THREE.Line(arcGeo, arcMat);
     scene.add(lightningArc);
 
-    const shockwave = new THREE.Mesh(
-      new THREE.RingGeometry(0.6, 0.85, 48),
-      new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0 })
-    );
-    bossGroup.add(shockwave);
-    scene.add(bossGroup);
-
+    // Dynamic Shards & Plasma Bolts
     const shards: ShardParticle[] = [];
     const bolts: Bolt[] = [];
-    const shardGeo = new THREE.TetrahedronGeometry(0.14, 0);
-    const boltGeo = new THREE.SphereGeometry(0.14, 10, 10);
+    const shardGeo = new THREE.OctahedronGeometry(0.15, 0);
+    const boltGeo = new THREE.SphereGeometry(0.16, 10, 10);
 
     const spawnBurst = (colorHex: number, count: number, spread: number) => {
       for (let i = 0; i < count; i++) {
-        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+        const mat = neonCoreMat(colorHex, 2.0);
+        mat.transparent = true;
         const m = new THREE.Mesh(shardGeo, mat);
-        m.position.copy(bossGroup.position);
+        m.position.copy(bossAnchor.position);
         const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
           .normalize()
-          .multiplyScalar(spread * (0.5 + Math.random() * 1.2));
+          .multiplyScalar(spread * (0.5 + Math.random() * 1.25));
         scene.add(m);
         shards.push({
           mesh: m,
           vel: dir,
-          rot: new THREE.Vector3(Math.random() * 0.2, Math.random() * 0.2, Math.random() * 0.2),
+          rot: new THREE.Vector3(Math.random() * 0.22, Math.random() * 0.22, Math.random() * 0.22),
           life: 0,
           maxLife: 45 + Math.random() * 35,
         });
@@ -335,21 +314,45 @@ export const Boss3DStage: React.FC<Props> = ({
     };
 
     const spawnBolt = () => {
-      const mat = new THREE.MeshBasicMaterial({ color: skinColor });
-      const m = new THREE.Mesh(boltGeo, mat);
-      m.scale.set(2.5, 0.75, 0.75);
-      m.position.copy(playerGroup.position);
+      const m = new THREE.Mesh(boltGeo, neonCoreMat(0x22d3ee, 2.4));
+      m.scale.set(2.8, 0.7, 0.7);
+      m.position.set(heroRig.group.position.x + 0.9, heroRig.group.position.y + 0.2, 0.2);
       scene.add(m);
-      bolts.push({ mesh: m, t: 0, speed: 0.068 + Math.random() * 0.03 });
+      bolts.push({ mesh: m, t: 0, speed: 0.072 + Math.random() * 0.03 });
     };
+
+    // Subtle Drag-to-Inspect Orbit Camera (smoothly glides back to combat framing on release)
+    let dragging = false;
+    let prevX = 0;
+    let prevY = 0;
+    const inspectOffset = { yaw: 0, pitch: 0 };
+
+    const onDown = (e: PointerEvent) => {
+      dragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      renderer.domElement.style.cursor = 'grabbing';
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      inspectOffset.yaw = Math.max(-0.85, Math.min(0.85, inspectOffset.yaw - (e.clientX - prevX) * 0.008));
+      inspectOffset.pitch = Math.max(-0.35, Math.min(0.45, inspectOffset.pitch + (e.clientY - prevY) * 0.006));
+      prevX = e.clientX;
+      prevY = e.clientY;
+    };
+    const onUp = () => {
+      dragging = false;
+      renderer.domElement.style.cursor = 'grab';
+    };
+
+    renderer.domElement.style.cursor = 'grab';
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
 
     const onResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 860;
-      const h = container.clientHeight || 215;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      pipe.resize(container.clientWidth || 860, container.clientHeight || 240);
     };
     window.addEventListener('resize', onResize);
 
@@ -373,58 +376,58 @@ export const Boss3DStage: React.FC<Props> = ({
       }
       if (boltCooldown > 0) boltCooldown--;
 
-      // Animate jagged lightning arc when casting
+      // Update Articulated Hero & Orbiting Bit Familiar
+      heroRig.update(t, { casting: st.running || st.triggerBolts > 0, victory: st.slain });
+      bitRig.update(t, { casting: st.running || st.triggerBolts > 0, victory: st.slain });
+      bitRig.group.position.set(
+        -2.05 + Math.cos(t * 1.9) * 0.45 + (st.running ? 0.45 : 0),
+        0.95 + Math.sin(t * 2.8) * 0.22,
+        0.75 + Math.sin(t * 1.9) * 0.45
+      );
+
+      // Update Articulated Boss
+      if (st.slain) {
+        bossRig.group.scale.lerp(new THREE.Vector3(0.001, 0.001, 0.001), 0.12);
+        bossRig.group.visible = bossRig.group.scale.x > 0.02;
+      } else {
+        bossRig.group.visible = true;
+        bossRig.group.scale.lerp(new THREE.Vector3(1.12, 1.12, 1.12), 0.12);
+        bossRig.update(t, { impact: st.bossImpact });
+      }
+
+      if (st.bossImpact > 0) {
+        st.bossImpact = Math.max(0, st.bossImpact - 0.035);
+      }
+      bossRig.setCrimsonFlash?.(st.bossImpact);
+
+      // Update 3 Translucent Fresnel Hex Energy Domes
+      shieldDomes.forEach((sd, idx) => {
+        const broken = st.shieldStates[idx];
+        sd.group.visible = !broken && !st.slain;
+        sd.group.rotation.y = t * (idx % 2 === 0 ? 0.42 : -0.55);
+        sd.group.rotation.x = Math.sin(t * 0.5 + idx) * 0.25;
+        sd.shaderMat.uniforms.uTime.value = t;
+        sd.shaderMat.uniforms.uImpact.value = st.bossImpact;
+      });
+
+      // Jagged Arcane Lightning Arc
       if (st.running || st.triggerBolts > 0) {
-        arcMat.opacity = 0.9;
+        arcMat.opacity = 0.95;
         const pos = arcGeo.getAttribute('position') as THREE.BufferAttribute;
         for (let i = 0; i < arcPtsCount; i++) {
           const u = i / (arcPtsCount - 1);
-          const x = THREE.MathUtils.lerp(playerGroup.position.x, bossGroup.position.x, u);
+          const x = THREE.MathUtils.lerp(-3.2, 2.2, u);
           const jitter = i === 0 || i === arcPtsCount - 1 ? 0 : (Math.random() - 0.5) * 0.65;
-          const y = THREE.MathUtils.lerp(playerGroup.position.y, bossGroup.position.y, u) + jitter;
-          const z = i === 0 || i === arcPtsCount - 1 ? 0 : (Math.random() - 0.5) * 0.5;
+          const y = THREE.MathUtils.lerp(0.15, 0.1, u) + jitter;
+          const z = i === 0 || i === arcPtsCount - 1 ? 0 : (Math.random() - 0.5) * 0.55;
           pos.setXYZ(i, x, y, z);
         }
         pos.needsUpdate = true;
       } else {
-        arcMat.opacity = Math.max(0, arcMat.opacity - 0.12);
+        arcMat.opacity = Math.max(0, arcMat.opacity - 0.14);
       }
 
-      playerCore.rotation.y = t * (st.running ? 4.5 : 1.2);
-      playerCore.rotation.x = Math.sin(t * 1.5) * 0.3;
-      playerRing.rotation.x = t * 1.6;
-      playerRing.rotation.y = t * 1.1;
-      playerGroup.position.y = Math.sin(t * 2.2) * 0.16;
-      floorSigil.rotation.z = t * 0.55;
-
-      if (st.slain) {
-        bossCore.scale.lerp(new THREE.Vector3(0.001, 0.001, 0.001), 0.12);
-        bossCore.visible = bossCore.scale.x > 0.02;
-      } else {
-        bossCore.visible = true;
-        const pulse = st.running ? 1.07 + Math.sin(t * 16) * 0.05 : 1 + Math.sin(t * 2.5) * 0.04;
-        bossCore.scale.lerp(new THREE.Vector3(pulse, pulse, pulse), 0.15);
-        bossCore.rotation.y = t * (world.isFogGauntlet ? 1.1 : 0.7);
-        bossCore.rotation.x = Math.sin(t * 0.8) * 0.35;
-        bossGroup.position.y = 0.1 + Math.sin(t * 1.9) * 0.18;
-      }
-
-      if (st.bossFlashCrimson > 0) {
-        st.bossFlashCrimson = Math.max(0, st.bossFlashCrimson - 0.04);
-        bossMat.emissive.setHex(st.bossFlashCrimson > 0.2 ? 0xf43f5e : baseBossColor);
-        bossMat.emissiveIntensity = 0.55 + st.bossFlashCrimson * 1.8;
-      } else {
-        bossMat.emissive.setHex(baseBossColor);
-        bossMat.emissiveIntensity = 0.55;
-      }
-
-      shieldMeshes.forEach((sm, idx) => {
-        const broken = st.shieldStates[idx];
-        sm.visible = !broken && !st.slain;
-        sm.rotation.y = t * (idx % 2 === 0 ? 1.15 : -1.35);
-        sm.rotation.z += 0.012 * (idx + 1);
-      });
-
+      // Shockwave Ring
       if (st.shockwaveT >= 0) {
         st.shockwaveT += 0.045;
         const s = 1 + st.shockwaveT * 5.2;
@@ -433,10 +436,12 @@ export const Boss3DStage: React.FC<Props> = ({
         if (st.shockwaveT >= 1) st.shockwaveT = -1;
       }
 
+      // Update Bolts & Shards
       for (let i = bolts.length - 1; i >= 0; i--) {
         const b = bolts[i];
         b.t += b.speed;
-        const p = playerGroup.position.clone().lerp(bossGroup.position, Math.min(1, b.t));
+        const startPos = new THREE.Vector3(-3.2, 0.15, 0.2);
+        const p = startPos.lerp(bossAnchor.position, Math.min(1, b.t));
         p.y += Math.sin(b.t * Math.PI) * 0.45;
         b.mesh.position.copy(p);
         if (b.t >= 1) {
@@ -451,10 +456,10 @@ export const Boss3DStage: React.FC<Props> = ({
         sh.life++;
         sh.mesh.position.add(sh.vel);
         sh.vel.multiplyScalar(0.96);
-        sh.vel.y -= 0.003;
+        sh.vel.y -= 0.0035;
         sh.mesh.rotation.x += sh.rot.x;
         sh.mesh.rotation.y += sh.rot.y;
-        (sh.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - sh.life / sh.maxLife);
+        (sh.mesh.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 1 - sh.life / sh.maxLife);
         if (sh.life >= sh.maxLife) {
           scene.remove(sh.mesh);
           (sh.mesh.material as THREE.Material).dispose();
@@ -462,29 +467,49 @@ export const Boss3DStage: React.FC<Props> = ({
         }
       }
 
+      heroPad.rotation.z = -t * 0.4;
+      bossPad.rotation.z = t * 0.5;
+      dust.rotation.y = t * 0.03;
+
+      // Smooth return from Drag-to-Inspect + gentle cinematic sway + victory zoom
+      if (!dragging) {
+        inspectOffset.yaw *= 0.92;
+        inspectOffset.pitch *= 0.92;
+      }
+      const dist = st.slain ? 6.8 : 8.2;
+      const swayYaw = Math.sin(t * 0.45) * 0.06 + inspectOffset.yaw;
+      const elev = 0.17 + inspectOffset.pitch;
+
+      const camX = dist * Math.sin(swayYaw) * Math.cos(elev);
+      const camY = dist * Math.sin(elev) + 0.15;
+      const camZ = dist * Math.cos(swayYaw) * Math.cos(elev);
+
       if (st.shake > 0.005) {
         camera.position.set(
-          (Math.random() - 0.5) * st.shake,
-          1.85 + (Math.random() - 0.5) * st.shake,
-          9.8
+          camX + (Math.random() - 0.5) * st.shake,
+          camY + (Math.random() - 0.5) * st.shake,
+          camZ
         );
         st.shake *= 0.86;
       } else {
-        camera.position.lerp(new THREE.Vector3(0, 1.85, 9.8), 0.15);
+        camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.16);
       }
-      camera.lookAt(0, 0.1, 0);
+      camera.lookAt(st.slain ? -0.6 : -0.35, 0.15, 0);
 
-      renderer.render(scene, camera);
+      pipe.render();
     };
 
     animate();
 
     return () => {
       cancelAnimationFrame(rafId);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
       window.removeEventListener('resize', onResize);
-      renderer.dispose();
+      pipe.dispose();
     };
-  }, [world.id, world.act, world.accentColor, world.isFogGauntlet, sigilSkin]);
+  }, [world, sigilSkin, fxQuality]);
 
   const shieldsBroken = result ? result.shields.filter((s) => s.passed).length : 0;
 
@@ -498,7 +523,7 @@ export const Boss3DStage: React.FC<Props> = ({
             : 'border-cyan-500/25'
       }`}
     >
-      {!webglError && <div ref={mountRef} className="h-[200px] sm:h-[225px] w-full" />}
+      {!webglError && <div ref={mountRef} className="h-[220px] sm:h-[245px] w-full select-none" />}
 
       {/* Floating Arcade Combat Callouts */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -531,7 +556,7 @@ export const Boss3DStage: React.FC<Props> = ({
             }}
           />
         )}
-        <div className="rounded-xl border border-cyan-500/35 bg-[#060b16]/85 px-3 py-1.5 backdrop-blur-md">
+        <div className="rounded-xl border border-cyan-500/35 bg-[#060b16]/80 px-3 py-1.5 backdrop-blur-md">
           <div className="flex items-center gap-2">
             <Swords className="h-4 w-4 text-amber-400" />
             <span className="font-display text-sm font-bold text-slate-100">{activeBoss.bossName}</span>
@@ -560,12 +585,12 @@ export const Boss3DStage: React.FC<Props> = ({
 
       {/* Bottom 3-Shield Live Status Strip */}
       <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="rounded-lg border border-cyan-500/30 bg-[#060b16]/85 px-2.5 py-1 text-[10px] font-mono-code text-cyan-300 backdrop-blur-md">
+        <div className="rounded-lg border border-cyan-500/30 bg-[#060b16]/80 px-2.5 py-1 text-[10px] font-mono-code text-cyan-300 backdrop-blur-md">
           {running
-            ? '⚡ ARCANE LIGHTNING CHANNELING...'
+            ? '⚡ RUNESMITH CHANNELING ARCANE BOLTS...'
             : result?.allPassed
               ? '★ BOSS SHATTERED — VICTORY!'
-              : 'YOUR SIGIL ⟶ STRIKE TO SHATTER ALL 3 SHIELDS'}
+              : 'DRAG TO INSPECT 3D CONSTRUCTS • STRIKE TO SHATTER HEX DOMES'}
         </div>
 
         <div className="flex gap-1.5">

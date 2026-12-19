@@ -450,4 +450,5 @@ export interface PlayerSaveData {
   seenStoryActs?: ActId[];
   equippedSigilSkin?: SigilSkinId;
   syntaxDrillsCleared?: string[];
+  fxQuality?: 'ultra' | 'lite';
 }

@@ -5,6 +5,8 @@ import { Flame, Heart, Play, RotateCcw, Shield, Sparkles, Trophy, Zap } from 'lu
 import { useGameStore } from '../store/gameStore';
 import { PillarCategory } from '../types/game';
 import { sfx } from '../lib/audio';
+import { createArcanePipeline, neonCoreMat } from './three/arcanePipeline';
+import { buildBitFamiliar, buildBlitzDrone, buildRunesmithHero } from './three/arcaneSculptures';
 
 const CANNON_TO_PILLAR: Record<CannonId, PillarCategory> = {
   'hash-prefix': 'hashing-prefix',
@@ -86,7 +88,15 @@ const BLITZ_DECK: BlitzPrompt[] = [
 ];
 
 export const BlitzArcadeView: React.FC = () => {
-  const { soundEnabled, blitzHighScore = 0, blitzBestStreak = 0, recordBlitzRun, recordPatternTelemetry } = useGameStore();
+  const {
+    soundEnabled,
+    blitzHighScore = 0,
+    blitzBestStreak = 0,
+    equippedSigilSkin = 'initiate',
+    fxQuality = 'ultra',
+    recordBlitzRun,
+    recordPatternTelemetry,
+  } = useGameStore();
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
@@ -247,38 +257,32 @@ export const BlitzArcadeView: React.FC = () => {
     }
   };
 
-  // 3D Three.js Space-Defense Canvas
+  // 3D Three.js Space-Defense Canvas (Upgraded with Bloom, Runesmith + Bit & Hostile Sculpted Drones)
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    } catch {
-      return;
-    }
+    const pipe = createArcanePipeline(container, {
+      fov: 50,
+      fxQuality,
+      bloomStrength: 0.35,
+      bloomRadius: 0.38,
+      bloomThreshold: 0.74,
+      fogDensity: 0.04,
+    });
+    if (!pipe) return;
 
-    const width = container.clientWidth || 900;
-    const height = container.clientHeight || 250;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x060a14, 0.045);
-    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 80);
-    camera.position.set(0, 2.6, 7.2);
+    const { scene, camera } = pipe;
+    camera.position.set(0, 2.7, 7.6);
     camera.lookAt(0, 0.3, -4);
 
-    scene.add(new THREE.AmbientLight(0x88bbee, 1.0));
-    const coreLight = new THREE.PointLight(0x22d3ee, 35, 30);
-    coreLight.position.set(0, 2, 4);
+    scene.add(new THREE.AmbientLight(0x88bbee, 0.6));
+    const coreLight = new THREE.PointLight(0x22d3ee, 40, 32);
+    coreLight.position.set(0, 2.5, 4.5);
     scene.add(coreLight);
 
     // Hyper-tunnel starfield rushing toward player
-    const starCount = 260;
+    const starCount = 280;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       starPos[i * 3] = (Math.random() - 0.5) * 28;
@@ -289,76 +293,49 @@ export const BlitzArcadeView: React.FC = () => {
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const stars = new THREE.Points(
       starGeo,
-      new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.12, transparent: true, opacity: 0.75 })
+      new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.12, transparent: true, opacity: 0.8 })
     );
     scene.add(stars);
 
-    // Runway grid
     const grid = new THREE.GridHelper(32, 32, 0x164e63, 0x0b1526);
-    grid.position.set(0, -1.6, -6);
+    grid.position.set(0, -1.65, -6);
     scene.add(grid);
 
-    // Player 3D Arcane Core Shield (foreground)
-    const coreGroup = new THREE.Group();
-    coreGroup.position.set(0, -0.35, 3.2);
-    const coreMesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.68, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x22d3ee,
-        emissive: 0x0891b2,
-        emissiveIntensity: 1.2,
-        metalness: 0.65,
-        roughness: 0.2,
-        flatShading: true,
-      })
-    );
-    const coreHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(1.15, 0.045, 8, 40),
-      new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.75 })
-    );
-    coreHalo.rotation.x = Math.PI / 2.4;
-    coreGroup.add(coreMesh, coreHalo);
-    scene.add(coreGroup);
+    // Player Articulated Runesmith Guardian + Orbiting Bit Familiar (facing downrange -Z)
+    const heroRig = buildRunesmithHero(equippedSigilSkin);
+    heroRig.group.position.set(0, -0.55, 3.2);
+    heroRig.group.rotation.y = Math.PI / 2;
+    heroRig.group.scale.setScalar(0.95);
+    scene.add(heroRig.group);
 
-    // Incoming Enemy Meteor Crystal
-    const meteorMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.85,
-      metalness: 0.7,
-      roughness: 0.25,
-      flatShading: true,
-    });
-    const meteor = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), meteorMat);
-    const meteorWire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.DodecahedronGeometry(0.95, 0)),
-      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 })
-    );
-    meteorWire.scale.setScalar(1.06);
-    meteor.add(meteorWire);
-    meteor.position.set(0, 0.35, -13);
-    scene.add(meteor);
+    const bitRig = buildBitFamiliar();
+    bitRig.group.position.set(1.15, 0.35, 3.0);
+    scene.add(bitRig.group);
 
-    // Laser Beam + Shards
+    // Incoming Hostile Sculpted Interceptor Drone
+    const { group: drone, coreMat: droneCoreMat } = buildBlitzDrone(0xf59e0b);
+    drone.position.set(0, 0.35, -13);
+    scene.add(drone);
+
+    // Radiant Laser Beam + Bloom Shards
     const laserMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 });
-    const laser = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 12, 8), laserMat);
+    const laser = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 13, 8), laserMat);
     laser.rotation.x = Math.PI / 2;
-    laser.position.set(0, 0.1, -3);
+    laser.position.set(0, 0.15, -3);
     scene.add(laser);
 
     const shards: { m: THREE.Mesh; v: THREE.Vector3; life: number }[] = [];
-    const shardGeo = new THREE.TetrahedronGeometry(0.16, 0);
+    const shardGeo = new THREE.OctahedronGeometry(0.16, 0);
 
     const spawnExplosion = (z: number, colorHex: number) => {
-      for (let i = 0; i < 42; i++) {
-        const m = new THREE.Mesh(
-          shardGeo,
-          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 })
-        );
+      for (let i = 0; i < 48; i++) {
+        const mat = neonCoreMat(colorHex, 2.2);
+        mat.transparent = true;
+        const m = new THREE.Mesh(shardGeo, mat);
         m.position.set(0, 0.35, z);
         const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
           .normalize()
-          .multiplyScalar(0.14 + Math.random() * 0.22);
+          .multiplyScalar(0.15 + Math.random() * 0.24);
         scene.add(m);
         shards.push({ m, v, life: 0 });
       }
@@ -366,11 +343,7 @@ export const BlitzArcadeView: React.FC = () => {
 
     const onResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 900;
-      const h = container.clientHeight || 250;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      pipe.resize(container.clientWidth || 900, container.clientHeight || 280);
     };
     window.addEventListener('resize', onResize);
 
@@ -382,18 +355,18 @@ export const BlitzArcadeView: React.FC = () => {
       const t = clock.getElapsedTime();
       const fx = fxRef.current;
 
-      // Scroll tunnel stars
       const posAttr = starGeo.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < starCount; i++) {
-        let z = posAttr.getZ(i) + (fx.playing ? 0.22 : 0.06);
+        let z = posAttr.getZ(i) + (fx.playing ? 0.24 : 0.06);
         if (z > 6) z = -28;
         posAttr.setZ(i, z);
       }
       posAttr.needsUpdate = true;
 
-      // Animate Core
-      coreMesh.rotation.y = t * 1.4;
-      coreHalo.rotation.z = -t * 1.8;
+      heroRig.update(t, { casting: laserMat.opacity > 0.2 });
+      heroRig.group.position.y = -0.55 + Math.sin(t * 2.2) * 0.1;
+      bitRig.update(t, { casting: laserMat.opacity > 0.2 });
+      bitRig.group.position.set(1.15 + Math.cos(t * 2.5) * 0.2, 0.35 + Math.sin(t * 3.2) * 0.18, 3.0);
 
       if (fx.hitFlash > 0) {
         fx.hitFlash = Math.max(0, fx.hitFlash - 0.05);
@@ -402,9 +375,8 @@ export const BlitzArcadeView: React.FC = () => {
         coreLight.color.setHex(0x22d3ee);
       }
 
-      // Trigger blast FX
       if (fx.blastBurst > 0) {
-        spawnExplosion(meteor.position.z, fx.blastColor);
+        spawnExplosion(drone.position.z, fx.blastColor);
         laserMat.color.setHex(fx.blastColor);
         laserMat.opacity = 0.95;
         fx.blastBurst = 0;
@@ -413,29 +385,26 @@ export const BlitzArcadeView: React.FC = () => {
         laserMat.opacity = Math.max(0, laserMat.opacity - 0.08);
       }
 
-      // Meteor advance
-      meteor.visible = fx.playing;
+      drone.visible = fx.playing;
       if (fx.playing) {
         fx.meteorZ += fx.meteorSpeed;
-        meteor.position.set(Math.sin(t * 2.5) * 0.35, 0.35 + Math.cos(t * 3) * 0.15, fx.meteorZ);
-        meteor.rotation.x = t * 1.4;
-        meteor.rotation.y = t * 1.8;
-        meteorMat.color.setHex(fx.meteorColor);
-        meteorMat.emissive.setHex(fx.meteorColor);
+        drone.position.set(Math.sin(t * 2.6) * 0.45, 0.38 + Math.cos(t * 3.1) * 0.18, fx.meteorZ);
+        drone.rotation.z = Math.sin(t * 2.6) * 0.25;
+        droneCoreMat.color.setHex(fx.meteorColor);
+        droneCoreMat.emissive.setHex(fx.meteorColor);
         if (fx.meteorZ >= 2.2) {
           fx.meteorZ = -13;
           onMeteorImpactRef.current();
         }
       }
 
-      // Shards update
       for (let i = shards.length - 1; i >= 0; i--) {
         const s = shards[i];
         s.life++;
         s.m.position.add(s.v);
         s.m.rotation.x += 0.18;
         s.m.rotation.y += 0.14;
-        (s.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - s.life / 36);
+        (s.m.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 1 - s.life / 36);
         if (s.life >= 36) {
           scene.remove(s.m);
           (s.m.material as THREE.Material).dispose();
@@ -443,20 +412,19 @@ export const BlitzArcadeView: React.FC = () => {
         }
       }
 
-      // Camera shake
       if (fx.shake > 0.005) {
         camera.position.set(
           (Math.random() - 0.5) * fx.shake,
-          2.6 + (Math.random() - 0.5) * fx.shake,
-          7.2
+          2.7 + (Math.random() - 0.5) * fx.shake,
+          7.6
         );
         fx.shake *= 0.85;
       } else {
-        camera.position.lerp(new THREE.Vector3(0, 2.6, 7.2), 0.18);
+        camera.position.lerp(new THREE.Vector3(0, 2.7, 7.6), 0.18);
       }
       camera.lookAt(0, 0.3, -4);
 
-      renderer.render(scene, camera);
+      pipe.render();
     };
 
     animate();
@@ -464,9 +432,9 @@ export const BlitzArcadeView: React.FC = () => {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
-      renderer.dispose();
+      pipe.dispose();
     };
-  }, []);
+  }, [equippedSigilSkin, fxQuality]);
 
   const multiplier = streak >= 8 ? '3x OVERDRIVE' : streak >= 4 ? '2x HOT' : streak >= 2 ? '1.5x COMBO' : '1x';
 
