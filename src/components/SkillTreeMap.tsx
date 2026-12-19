@@ -6,9 +6,11 @@ import {
   BookOpen,
   CheckCircle2,
   CloudFog,
+  Compass,
   Crown,
   FastForward,
   Flame,
+  HelpCircle,
   Lock,
   Play,
   ScrollText,
@@ -33,6 +35,8 @@ interface Props {
   onOpenInterview: () => void;
   onOpenRadar: () => void;
   onOpenStory: (act: ActId) => void;
+  onOpenGuide: () => void;
+  onStartTour: () => void;
 }
 
 export const SkillTreeMap: React.FC<Props> = ({
@@ -42,11 +46,33 @@ export const SkillTreeMap: React.FC<Props> = ({
   onOpenInterview,
   onOpenRadar,
   onOpenStory,
+  onOpenGuide,
+  onStartTour,
 }) => {
   const { worldProgress, simulatedDaysOffset, soundEnabled, preferredLanguage } = useGameStore();
   const rank = getPlayerTitle(worldProgress);
 
   const recommended = getNextRecommendedWorld(worldProgress);
+  const clearedCount = ALL_WORLDS.filter((w) => worldProgress[w.id]?.stage3Cleared).length;
+  const isEarlyPlayer = clearedCount < 2;
+
+  const recProgress = recommended ? worldProgress[recommended.id] : undefined;
+  const hasStage1 = Boolean(recommended?.visualPuzzle);
+  const nextStage: StageKey = !recommended
+    ? 'stage3'
+    : hasStage1 && !recProgress?.stage1Cleared
+      ? 'stage1'
+      : !recProgress?.stage2Cleared && (recommended.diagnosisScenarios?.length || 0) > 0
+        ? 'stage2'
+        : 'stage3';
+
+  const nextStageLabel =
+    nextStage === 'stage1'
+      ? 'Start Step 1: Visual Lab'
+      : nextStage === 'stage2'
+        ? 'Continue Step 2: Loadout'
+        : 'Fight Step 3: Coding Boss';
+
   const rustedWorlds = ALL_WORLDS.filter((w) => {
     const r = computeRustPercent(worldProgress[w.id], Date.now(), simulatedDaysOffset);
     return r >= 15;
@@ -60,11 +86,13 @@ export const SkillTreeMap: React.FC<Props> = ({
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
       {/* Interactive 3D Arcane Citadel Overworld */}
-      <Citadel3DMap onSelectWorld={(worldId) => onSelectWorld(worldId)} />
+      <div data-tour="citadel">
+        <Citadel3DMap onSelectWorld={(worldId) => onSelectWorld(worldId)} />
+      </div>
 
-      {/* Hero Mission Command */}
-      <div className="arcane-panel rounded-2xl p-6 relative overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-6">
+      {/* Hero Mission Command + Guided Current Mission Stepper */}
+      <div className="arcane-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-2xl space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-cyan-300">
@@ -73,6 +101,24 @@ export const SkillTreeMap: React.FC<Props> = ({
               <span className={`rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-[11px] font-bold ${rank.color}`}>
                 Title: {rank.title}
               </span>
+              <button
+                onClick={() => {
+                  sfx.click(soundEnabled);
+                  onOpenGuide();
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-cyan-400/50 hover:text-cyan-200 transition cursor-pointer"
+              >
+                <HelpCircle className="h-3 w-3 text-cyan-400" /> How to Play
+              </button>
+              <button
+                onClick={() => {
+                  sfx.click(soundEnabled);
+                  onStartTour();
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition cursor-pointer"
+              >
+                <Compass className="h-3 w-3 text-amber-400" /> 30s Tour
+              </button>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-100">
               Restore the Shattered Lattice. Solve Any LeetCode Problem.
@@ -84,42 +130,147 @@ export const SkillTreeMap: React.FC<Props> = ({
             </p>
           </div>
 
+          {/* Secondary Mode Quick Launchers (with gentle beginner cues) */}
           <div className="flex flex-wrap gap-2">
-            {recommended && (
-              <button
-                onClick={() => handleLaunch(recommended)}
-                className="flex items-center justify-center gap-2 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/30 to-emerald-500/30 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan cursor-pointer"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                Next: {recommended.name}
-              </button>
-            )}
             <button
-              onClick={onOpenInterview}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/50 bg-violet-500/20 px-4 py-2.5 text-xs font-bold text-violet-100 hover:bg-violet-500/30 cursor-pointer"
+              onClick={onOpenCodex}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/12 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/22 cursor-pointer"
             >
-              <Timer className="h-4 w-4" /> Mock Interview
-            </button>
-            <button
-              onClick={onOpenRadar}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-100 hover:bg-emerald-500/25 cursor-pointer"
-            >
-              <Activity className="h-4 w-4" /> Mastery Radar
+              <BookOpen className="h-3.5 w-3.5" /> Cheat Codex
             </button>
             <button
               onClick={onOpenBlitz}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-500/20 px-4 py-2.5 text-xs font-bold text-rose-100 hover:bg-rose-500/30 cursor-pointer"
+              className={`flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                isEarlyPlayer
+                  ? 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-rose-400/40 hover:text-rose-200'
+                  : 'border-rose-400/50 bg-rose-500/20 font-bold text-rose-100 hover:bg-rose-500/30'
+              }`}
             >
-              <Zap className="h-4 w-4 text-amber-300" /> 60s Blitz 3D
+              <Zap className="h-3.5 w-3.5 text-amber-300" /> 60s Blitz 3D
+              {isEarlyPlayer && (
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-medium text-slate-400">
+                  After Act I
+                </span>
+              )}
             </button>
             <button
-              onClick={onOpenCodex}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+              onClick={onOpenInterview}
+              className={`flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                isEarlyPlayer
+                  ? 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-violet-400/40 hover:text-violet-200'
+                  : 'border-violet-400/50 bg-violet-500/20 font-bold text-violet-100 hover:bg-violet-500/30'
+              }`}
             >
-              <BookOpen className="h-4 w-4" /> Cheat Codex
+              <Timer className="h-3.5 w-3.5 text-violet-400" /> Mock Interview
+              {isEarlyPlayer && (
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-medium text-slate-400">
+                  After Act I
+                </span>
+              )}
+            </button>
+            <button
+              onClick={onOpenRadar}
+              className={`flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                isEarlyPlayer
+                  ? 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-emerald-400/40 hover:text-emerald-200'
+                  : 'border-emerald-400/50 bg-emerald-500/15 font-bold text-emerald-100 hover:bg-emerald-500/25'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5 text-emerald-400" /> Mastery Radar
             </button>
           </div>
         </div>
+
+        {/* Guided Current Mission Stepper */}
+        {recommended && (
+          <div
+            data-tour="next-quest"
+            className="rounded-xl border border-cyan-400/40 bg-gradient-to-r from-cyan-500/12 via-slate-950/90 to-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-4"
+          >
+            <div className="space-y-2 flex-1 min-w-[260px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-cyan-500/20 border border-cyan-400/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+                  Your Current Mission
+                </span>
+                <span className="text-sm font-display font-bold text-white">
+                  Act {recommended.act} • {recommended.name}
+                </span>
+                <span className="text-xs text-slate-400 hidden sm:inline">— {recommended.subtitle}</span>
+              </div>
+
+              {/* 3-Step Visual Progress Strip */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                {hasStage1 && (
+                  <>
+                    <button
+                      onClick={() => handleLaunch(recommended, { initialStage: 'stage1' })}
+                      className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 transition cursor-pointer ${
+                        recProgress?.stage1Cleared
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                          : nextStage === 'stage1'
+                            ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-100 font-bold'
+                            : 'border-slate-800 bg-slate-900/70 text-slate-400'
+                      }`}
+                    >
+                      {recProgress?.stage1Cleared ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                      ) : (
+                        <span className="font-mono-code text-[10px] text-cyan-300">1</span>
+                      )}
+                      Visual Lab
+                    </button>
+                    <span className="text-slate-600">→</span>
+                  </>
+                )}
+
+                <button
+                  onClick={() => handleLaunch(recommended, { initialStage: 'stage2' })}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 transition cursor-pointer ${
+                    recProgress?.stage2Cleared
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                      : nextStage === 'stage2'
+                        ? 'border-amber-400/70 bg-amber-500/20 text-amber-100 font-bold'
+                        : 'border-slate-800 bg-slate-900/70 text-slate-400'
+                  }`}
+                >
+                  {recProgress?.stage2Cleared ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <span className="font-mono-code text-[10px] text-amber-300">{hasStage1 ? '2' : '1'}</span>
+                  )}
+                  Tactical Loadout
+                </button>
+                <span className="text-slate-600">→</span>
+
+                <button
+                  onClick={() => handleLaunch(recommended, { initialStage: 'stage3' })}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 transition cursor-pointer ${
+                    recProgress?.stage3Cleared
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                      : nextStage === 'stage3'
+                        ? 'border-rose-400/70 bg-rose-500/20 text-rose-100 font-bold'
+                        : 'border-slate-800 bg-slate-900/70 text-slate-400'
+                  }`}
+                >
+                  {recProgress?.stage3Cleared ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <span className="font-mono-code text-[10px] text-rose-300">{hasStage1 ? '3' : '2'}</span>
+                  )}
+                  Coding Boss ({recommended.boss.problemTitle})
+                </button>
+              </div>
+            </div>
+
+            <button
+              onClick={() => handleLaunch(recommended, { initialStage: nextStage })}
+              className="flex items-center justify-center gap-2 rounded-xl border border-cyan-400/70 bg-gradient-to-r from-cyan-500/35 to-emerald-500/35 px-5 py-3 text-xs sm:text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan transition cursor-pointer shrink-0"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              {nextStageLabel}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Spaced-Repetition Rust Refresher Strip */}

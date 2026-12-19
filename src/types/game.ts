@@ -451,4 +451,8 @@ export interface PlayerSaveData {
   equippedSigilSkin?: SigilSkinId;
   syntaxDrillsCleared?: string[];
   fxQuality?: 'ultra' | 'lite';
+  onboardingDismissed?: boolean;
+  spotlightTourCompleted?: boolean;
+  bossQuickStartDismissed?: boolean;
+  starterTrack?: 'beginner' | 'patterns' | 'interview';
 }

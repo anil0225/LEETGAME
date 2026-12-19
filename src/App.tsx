@@ -11,9 +11,18 @@ import { InterviewCrucibleView } from './components/InterviewCrucibleView';
 import { MasteryRadarView } from './components/MasteryRadarView';
 import { StoryDialogueModal } from './components/StoryDialogueModal';
 import { SaveModal } from './components/SaveModal';
+import { StarterTrack, WelcomeGuideModal } from './components/WelcomeGuideModal';
+import { SpotlightTour } from './components/SpotlightTour';
 
 export const App: React.FC = () => {
-  const { seenStoryActs = [], markStoryActSeen } = useGameStore();
+  const {
+    xp,
+    seenStoryActs = [],
+    onboardingDismissed,
+    markStoryActSeen,
+    dismissOnboarding,
+    completeSpotlightTour,
+  } = useGameStore();
 
   const [view, setView] = useState<AppView>('map');
   const [selectedWorldId, setSelectedWorldId] = useState<WorldId>('basics-forge');
@@ -21,6 +30,8 @@ export const App: React.FC = () => {
   const [bossSkipMode, setBossSkipMode] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [storyAct, setStoryAct] = useState<ActId | null>(null);
+  const [guideOpen, setGuideOpen] = useState<boolean>(() => xp === 0 && !onboardingDismissed);
+  const [tourActive, setTourActive] = useState(false);
 
   const handleSelectWorld = (
     worldId: WorldId,
@@ -42,6 +53,35 @@ export const App: React.FC = () => {
     markStoryActSeen(act);
   };
 
+  const handleCloseGuide = () => {
+    dismissOnboarding();
+    setGuideOpen(false);
+  };
+
+  const handleStartTrack = (track: StarterTrack) => {
+    dismissOnboarding(track);
+    setGuideOpen(false);
+    if (track === 'beginner') {
+      handleSelectWorld('basics-forge', { initialStage: 'stage1' });
+    } else if (track === 'patterns') {
+      handleSelectWorld('arrays-hashing', { initialStage: 'stage1' });
+    } else {
+      setView('interview');
+    }
+  };
+
+  const handleStartTour = () => {
+    dismissOnboarding();
+    setGuideOpen(false);
+    setView('map');
+    window.setTimeout(() => setTourActive(true), 120);
+  };
+
+  const handleFinishTour = () => {
+    completeSpotlightTour();
+    setTourActive(false);
+  };
+
   const activeWorld = WORLD_MAP[selectedWorldId];
 
   return (
@@ -50,6 +90,7 @@ export const App: React.FC = () => {
         activeView={view}
         onNavigate={(next) => setView(next)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
       />
 
       <main className="flex-1">
@@ -61,6 +102,8 @@ export const App: React.FC = () => {
             onOpenInterview={() => setView('interview')}
             onOpenRadar={() => setView('radar')}
             onOpenStory={handleOpenStory}
+            onOpenGuide={() => setGuideOpen(true)}
+            onStartTour={handleStartTour}
           />
         )}
 
@@ -91,11 +134,23 @@ export const App: React.FC = () => {
 
       <StoryDialogueModal act={storyAct} onClose={() => setStoryAct(null)} />
 
+      <WelcomeGuideModal
+        open={guideOpen}
+        onClose={handleCloseGuide}
+        onStartTrack={handleStartTrack}
+        onStartTour={handleStartTour}
+      />
+
+      <SpotlightTour active={tourActive} onFinish={handleFinishTour} />
+
       <SaveModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onRestored={() => setView('map')}
-        onReset={() => setView('map')}
+        onReset={() => {
+          setView('map');
+          setGuideOpen(true);
+        }}
       />
     </div>
   );

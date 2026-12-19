@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, BookOpen, Flame, Map as MapIcon, Save, Sparkles, Star, Timer, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Activity, BookOpen, Flame, HelpCircle, Map as MapIcon, Save, Sparkles, Star, Timer, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { ALL_WORLDS } from '../content/curriculum';
 
@@ -9,9 +9,15 @@ interface Props {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
 }
 
-export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings }) => {
+export const TopBar: React.FC<Props> = ({
+  activeView,
+  onNavigate,
+  onOpenSettings,
+  onOpenGuide,
+}) => {
   const {
     preferredLanguage,
     setLanguage,
@@ -50,7 +56,10 @@ export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings
         </button>
 
         {/* Primary Nav */}
-        <nav className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-1">
+        <nav
+          data-tour="modes"
+          className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-1"
+        >
           <button
             onClick={() => onNavigate('map')}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
@@ -127,7 +136,10 @@ export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings
           </div>
 
           {/* Language Switcher */}
-          <div className="flex items-center rounded-xl border border-slate-800 bg-slate-950/80 p-0.5 font-mono-code text-[11px]">
+          <div
+            data-tour="language"
+            className="flex items-center rounded-xl border border-slate-800 bg-slate-950/80 p-0.5 font-mono-code text-[11px]"
+          >
             <button
               onClick={() => setLanguage('python')}
               className={`rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
@@ -170,6 +182,14 @@ export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings
             {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-slate-500" />}
           </button>
           <button
+            onClick={onOpenGuide}
+            title="How to Navigate LeetGame & Interactive Tour"
+            className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:border-amber-400/70 hover:bg-amber-500/20 transition cursor-pointer"
+          >
+            <HelpCircle className="h-3.5 w-3.5" /> Guide
+          </button>
+          <button
+            data-tour="save-load"
             onClick={onOpenSettings}
             title="Save / Download or Upload JSON Progress"
             className="flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:border-cyan-400/60 hover:bg-cyan-500/20 transition cursor-pointer"

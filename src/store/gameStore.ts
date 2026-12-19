@@ -66,6 +66,9 @@ export interface GameState extends PlayerSaveData {
   markStoryActSeen: (act: ActId) => void;
   equipSigilSkin: (skin: SigilSkinId) => void;
   toggleFxQuality: () => void;
+  dismissOnboarding: (track?: 'beginner' | 'patterns' | 'interview') => void;
+  completeSpotlightTour: () => void;
+  dismissBossQuickStart: () => void;
   markSyntaxDrillCleared: (drillId: string) => void;
   exportSaveJson: () => string;
   importSaveJson: (json: string) => {
@@ -103,6 +106,10 @@ const initialSave: PlayerSaveData = {
   equippedSigilSkin: 'initiate',
   syntaxDrillsCleared: [],
   fxQuality: 'ultra',
+  onboardingDismissed: false,
+  spotlightTourCompleted: false,
+  bossQuickStartDismissed: false,
+  starterTrack: 'beginner',
 };
 
 function bumpStreak(state: PlayerSaveData): Partial<PlayerSaveData> {
@@ -368,6 +375,16 @@ export const useGameStore = create<GameState>()(
       toggleFxQuality: () =>
         set((s) => ({ fxQuality: s.fxQuality === 'lite' ? 'ultra' : 'lite' })),
 
+      dismissOnboarding: (track) =>
+        set((s) => ({
+          onboardingDismissed: true,
+          starterTrack: track || s.starterTrack || 'beginner',
+        })),
+
+      completeSpotlightTour: () => set({ spotlightTourCompleted: true }),
+
+      dismissBossQuickStart: () => set({ bossQuickStartDismissed: true }),
+
       markSyntaxDrillCleared: (drillId) =>
         set((s) => {
           const prev = s.syntaxDrillsCleared || [];
@@ -403,6 +420,10 @@ export const useGameStore = create<GameState>()(
           equippedSigilSkin: s.equippedSigilSkin || 'initiate',
           syntaxDrillsCleared: s.syntaxDrillsCleared || [],
           fxQuality: s.fxQuality || 'ultra',
+          onboardingDismissed: Boolean(s.onboardingDismissed),
+          spotlightTourCompleted: Boolean(s.spotlightTourCompleted),
+          bossQuickStartDismissed: Boolean(s.bossQuickStartDismissed),
+          starterTrack: s.starterTrack || 'beginner',
         };
         return JSON.stringify(payload, null, 2);
       },

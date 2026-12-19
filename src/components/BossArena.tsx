@@ -16,6 +16,7 @@ import {
   Swords,
   Terminal,
   Trophy,
+  X,
 } from 'lucide-react';
 import { BossEncounter, BossRunResult, CustomCaseResult, Language, WorldDefinition } from '../types/game';
 import { LANGUAGE_NUANCES, SYNTAX_CARDS } from '../content/curriculum';
@@ -57,6 +58,8 @@ export const BossArena: React.FC<Props> = ({
     worldProgress,
     savedCode,
     equippedSigilSkin,
+    bossQuickStartDismissed,
+    dismissBossQuickStart,
     saveDraftCode,
     recordHintUsed,
     sealAndStartReforge,
@@ -249,6 +252,33 @@ export const BossArena: React.FC<Props> = ({
         result={result}
         runCounter={runCounter}
       />
+
+      {/* Dismissible First-Time Boss Quick-Start Strip */}
+      {!bossQuickStartDismissed && (
+        <div className="rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-200">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="font-bold text-cyan-300 flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5" /> Boss Quick-Start:
+            </span>
+            <span>
+              <strong className="text-white">3 Shields:</strong> I Correctness → II Edge Cases → III Big-O Scale
+            </span>
+            <span>
+              <strong className="text-amber-300">Stuck?</strong> Check <strong>Oracle</strong> (4 hint tiers) or <strong>Syntax</strong> tabs
+            </span>
+            <span>
+              <strong className="text-emerald-300">Strike:</strong> Press <kbd className="rounded bg-slate-900 border border-slate-700 px-1.5 py-0.5 font-mono-code text-[10px]">Cmd/Ctrl+Enter</kbd>
+            </span>
+          </div>
+          <button
+            onClick={dismissBossQuickStart}
+            aria-label="Dismiss quick-start strip"
+            className="flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-slate-950/60 px-2.5 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/20 cursor-pointer shrink-0"
+          >
+            Got it <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
 
       {/* Tier-4 Study Mode / Re-Forge Banner */}
       {needsReforge && (
