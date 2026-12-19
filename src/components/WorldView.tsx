@@ -58,11 +58,13 @@ export const WorldView: React.FC<Props> = ({
   const [stage, setStage] = useState<StageKey>(computeDefaultStage);
   const [stage1JustDone, setStage1JustDone] = useState(false);
   const [confirmWorldReset, setConfirmWorldReset] = useState(false);
+  const [selectedBountyId, setSelectedBountyId] = useState<string | null>(null);
 
   useEffect(() => {
     setStage(computeDefaultStage());
     setStage1JustDone(false);
     setConfirmWorldReset(false);
+    setSelectedBountyId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world.id, initialStage, bossSkipMode]);
 
@@ -258,14 +260,62 @@ export const WorldView: React.FC<Props> = ({
         />
       )}
 
-      {/* Stage 3: Coding Boss Arena */}
+      {/* Stage 3: Coding Boss Arena + Multi-Boss Bounty Selector */}
       {stage === 'stage3' && (
-        <BossArena
-          world={world}
-          usedBossSkip={bossSkipMode || (!progress?.stage1Cleared && !progress?.stage2Cleared)}
-          onVictoryBackToMap={onBackToMap}
-          onOpenCodex={onOpenCodex}
-        />
+        <div className="space-y-3">
+          {world.bountyBosses && world.bountyBosses.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/80 p-2">
+              <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                Encounters:
+              </span>
+              <button
+                onClick={() => {
+                  sfx.click(soundEnabled);
+                  setSelectedBountyId(null);
+                }}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  selectedBountyId === null
+                    ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100'
+                    : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'
+                }`}
+              >
+                ★ Flagship: {world.boss.problemTitle} ({progress?.stars || 0}★)
+              </button>
+              {world.bountyBosses.map((b) => {
+                const bStars = progress?.bountyStars?.[b.id] || 0;
+                return (
+                  <button
+                    key={b.id}
+                    onClick={() => {
+                      sfx.click(soundEnabled);
+                      setSelectedBountyId(b.id);
+                    }}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      selectedBountyId === b.id
+                        ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
+                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'
+                    }`}
+                  >
+                    Bounty [{b.difficulty}]: {b.problemTitle} {bStars > 0 ? `(${bStars}★)` : ''}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <BossArena
+            world={world}
+            boss={
+              selectedBountyId
+                ? world.bountyBosses?.find((b) => b.id === selectedBountyId)
+                : undefined
+            }
+            bountyId={selectedBountyId || undefined}
+            usedBossSkip={bossSkipMode || (!progress?.stage1Cleared && !progress?.stage2Cleared)}
+            onVictoryBackToMap={onBackToMap}
+            onOpenCodex={onOpenCodex}
+          />
+        </div>
       )}
     </div>
   );

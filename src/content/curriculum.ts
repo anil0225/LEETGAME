@@ -3,9 +3,11 @@ import { ACT0_AND_ACT1_WORLDS } from './act0AndAct1';
 import { ACT2_WORLDS } from './act2';
 import { ACT3_AND_ACT4_WORLDS } from './act3AndAct4';
 import { FOG_GAUNTLETS } from './fogGauntlets';
-export { SYNTAX_CARDS, LANGUAGE_NUANCES } from './syntaxAndNuances';
+import { BOUNTY_BOSSES_ACT1 } from './bountyBossesAct1';
+import { BOUNTY_BOSSES_ACT2_TO_4 } from './bountyBossesAct2To4';
+export { SYNTAX_CARDS, LANGUAGE_NUANCES, SYNTAX_DRILLS } from './syntaxAndNuances';
 
-export const ALL_WORLDS: WorldDefinition[] = [
+const BASE_WORLDS: WorldDefinition[] = [
   ...ACT0_AND_ACT1_WORLDS,
   FOG_GAUNTLETS[0],
   ...ACT2_WORLDS,
@@ -15,6 +17,16 @@ export const ALL_WORLDS: WorldDefinition[] = [
   ...ACT3_AND_ACT4_WORLDS.filter((w) => w.act === 4),
   FOG_GAUNTLETS[3],
 ];
+
+export const ALL_WORLDS: WorldDefinition[] = BASE_WORLDS.map((w) => ({
+  ...w,
+  bountyBosses: BOUNTY_BOSSES_ACT1[w.id] || BOUNTY_BOSSES_ACT2_TO_4[w.id] || [],
+}));
+
+export const ALL_BOSS_ENTRIES = ALL_WORLDS.flatMap((w) => [
+  { world: w, boss: w.boss, isBounty: false },
+  ...(w.bountyBosses || []).map((b) => ({ world: w, boss: b, isBounty: true })),
+]);
 
 export const WORLD_MAP: Record<WorldId, WorldDefinition> = ALL_WORLDS.reduce(
   (acc, w) => {

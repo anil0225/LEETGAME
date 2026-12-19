@@ -260,7 +260,38 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
       });
     }
 
-    // Prerequisite Energy Conduits
+    // Floating Hexagonal Act Island Platforms (Act 0 -> Act IV)
+    const islandSpecs = [
+      { x: -11.5, color: 0xf59e0b, r: 2.1 },
+      { x: -5.4, color: 0x22d3ee, r: 4.1 },
+      { x: 0.6, color: 0x10b981, r: 3.4 },
+      { x: 6.5, color: 0xa78bfa, r: 3.4 },
+      { x: 12.1, color: 0xf43f5e, r: 2.9 },
+    ];
+    for (const isl of islandSpecs) {
+      const hexGeo = new THREE.CylinderGeometry(isl.r, isl.r * 0.78, 0.28, 6);
+      const hexMat = new THREE.MeshStandardMaterial({
+        color: 0x0b1324,
+        emissive: isl.color,
+        emissiveIntensity: 0.18,
+        transparent: true,
+        opacity: 0.72,
+        metalness: 0.7,
+        roughness: 0.3,
+      });
+      const platform = new THREE.Mesh(hexGeo, hexMat);
+      platform.position.set(isl.x, -2.95, 0);
+      const edge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(hexGeo),
+        new THREE.LineBasicMaterial({ color: isl.color, transparent: true, opacity: 0.45 })
+      );
+      platform.add(edge);
+      scene.add(platform);
+    }
+
+    // Prerequisite Energy Conduits + Animated Flowing Energy Pulse Orbs
+    const pulseOrbs: { mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; offset: number; speed: number }[] = [];
+    const pulseGeo = new THREE.SphereGeometry(0.11, 8, 8);
     for (const world of ALL_WORLDS) {
       const toPos = posMap.get(world.id);
       if (!toPos) continue;
@@ -279,6 +310,14 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
           opacity: active ? 0.8 : 0.35,
         });
         scene.add(new THREE.Line(lineGeo, lineMat));
+        if (active) {
+          const orb = new THREE.Mesh(
+            pulseGeo,
+            new THREE.MeshBasicMaterial({ color: world.isFogGauntlet ? 0xf43f5e : 0x34d399 })
+          );
+          scene.add(orb);
+          pulseOrbs.push({ mesh: orb, curve, offset: Math.random(), speed: 0.25 + Math.random() * 0.15 });
+        }
       }
     }
 
@@ -414,6 +453,11 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
 
       stars.rotation.y = t * 0.025;
       outerRing.rotation.z = -t * 0.08;
+
+      for (const po of pulseOrbs) {
+        const u = (t * po.speed + po.offset) % 1;
+        po.mesh.position.copy(po.curve.getPoint(u));
+      }
 
       renderer.render(scene, camera);
     };

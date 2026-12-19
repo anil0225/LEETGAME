@@ -1,16 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Sparkles, Zap } from 'lucide-react';
-import { LinearRailConfig } from '../types/game';
+import { LinearRailConfig, VisualSyncState } from '../types/game';
 import { sfx } from '../lib/audio';
 
 interface Props {
   config: LinearRailConfig;
   soundEnabled: boolean;
   onComplete: () => void;
+  onSyncChange?: (sync: VisualSyncState) => void;
 }
 
-export const LinearRailEngine: React.FC<Props> = ({ config, soundEnabled, onComplete }) => {
+export const LinearRailEngine: React.FC<Props> = ({ config, soundEnabled, onComplete, onSyncChange }) => {
   const arr = config.array;
   const n = arr.length;
 
@@ -61,6 +62,23 @@ export const LinearRailEngine: React.FC<Props> = ({ config, soundEnabled, onComp
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
+
+  // Live-sync active pointer indices & window bounds into the 3D Data Hologram
+  useEffect(() => {
+    if (solved) {
+      onSyncChange?.({ highlightMode: 'solved', windowRange: [0, n - 1] });
+      return;
+    }
+    if (config.mode === 'sliding-window-sum') {
+      onSyncChange?.({ activeIndices: [left, right], windowRange: [left, right], highlightMode: 'good' });
+    } else if (config.mode === 'two-pointers-sum') {
+      onSyncChange?.({ activeIndices: [left, right], highlightMode: 'neutral' });
+    } else if (config.mode === 'binary-search') {
+      onSyncChange?.({ activeIndices: [Math.floor((left + right) / 2)], windowRange: [left, right], highlightMode: 'neutral' });
+    } else {
+      onSyncChange?.({ activeIndices: [idx], highlightMode: 'neutral' });
+    }
+  }, [idx, left, right, solved, config.mode, n, onSyncChange]);
 
   const winSum = useMemo(() => {
     if (config.mode !== 'sliding-window-sum') return 0;

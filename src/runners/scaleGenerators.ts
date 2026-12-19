@@ -289,6 +289,301 @@ export function generateScaleCase(generator: string, n: number): GeneratedScaleC
       return { args: [coins, amount], expected: dp[amount] === Infinity ? -1 : dp[amount] };
     }
 
+    // ================= BOUNTY BOSS SCALE GENERATORS =================
+    case 'bounty-group-anagrams': {
+      const bases = ['arc', 'rune', 'code', 'loop', 'node', 'tree', 'heap', 'mask'];
+      const strs: string[] = [];
+      for (let i = 0; i < n; i++) {
+        const b = bases[i % bases.length];
+        const rot = i % b.length;
+        strs.push(b.slice(rot) + b.slice(0, rot));
+      }
+      const g = new Map<string, string[]>();
+      for (const s of strs) {
+        const k = s.split('').sort().join('');
+        if (!g.has(k)) g.set(k, []);
+        g.get(k)!.push(s);
+      }
+      return { args: [strs], expected: Array.from(g.values()), comparator: 'unorderedNestedArrays' };
+    }
+
+    case 'bounty-longest-consecutive': {
+      const runLen = Math.min(2000, Math.max(50, Math.floor(n / 5)));
+      const nums: number[] = [];
+      for (let i = 0; i < runLen; i++) nums.push(50000 + i);
+      for (let i = runLen; i < n; i++) nums.push((i * 7) % 40000);
+      // Reverse for unsorted order
+      nums.reverse();
+      return { args: [nums], expected: runLen };
+    }
+
+    case 'bounty-three-sum': {
+      const arr: number[] = [];
+      for (let i = -Math.floor(n / 2); i < Math.ceil(n / 2); i++) arr.push(i);
+      const a = [...arr].sort((x, y) => x - y);
+      const res: number[][] = [];
+      for (let i = 0; i < a.length - 2; i++) {
+        if (i > 0 && a[i] === a[i - 1]) continue;
+        if (a[i] > 0) break;
+        let l = i + 1, r = a.length - 1;
+        while (l < r) {
+          const s = a[i] + a[l] + a[r];
+          if (s === 0) {
+            res.push([a[i], a[l], a[r]]);
+            l++; r--;
+            while (l < r && a[l] === a[l - 1]) l++;
+            while (l < r && a[r] === a[r + 1]) r--;
+          } else if (s < 0) l++;
+          else r--;
+        }
+      }
+      return { args: [arr], expected: res, comparator: 'unorderedNestedArrays' };
+    }
+
+    case 'bounty-trap-water': {
+      const h = Array.from({ length: n }, (_, i) => ((i * 37) % 100));
+      let l = 0, r = n - 1, lmax = 0, rmax = 0, water = 0;
+      while (l < r) {
+        if (h[l] < h[r]) {
+          if (h[l] >= lmax) lmax = h[l];
+          else water += lmax - h[l];
+          l++;
+        } else {
+          if (h[r] >= rmax) rmax = h[r];
+          else water += rmax - h[r];
+          r--;
+        }
+      }
+      return { args: [h], expected: water };
+    }
+
+    case 'bounty-min-subarray-len': {
+      const nums = Array.from({ length: n }, (_, i) => (i % 9) + 1);
+      nums[Math.floor(n * 0.8)] = 400;
+      nums[Math.floor(n * 0.8) + 1] = 450;
+      return { args: [800, nums], expected: 2 };
+    }
+
+    case 'bounty-min-window-substr': {
+      const s = 'x'.repeat(Math.max(10, n - 20)) + 'aZ1bY2cX3' + 'y'.repeat(10);
+      return { args: [s, 'abc'], expected: 'aZ1bY2c' };
+    }
+
+    case 'bounty-product-except-self': {
+      const nums = Array.from({ length: n }, (_, i) => (i < 16 ? 2 : i % 3 === 0 ? -1 : 1));
+      const ans = new Array<number>(n).fill(1);
+      let p = 1;
+      for (let i = 0; i < n; i++) { ans[i] = p; p *= nums[i]; }
+      let s = 1;
+      for (let i = n - 1; i >= 0; i--) { ans[i] *= s; s *= nums[i]; }
+      return { args: [nums], expected: ans };
+    }
+
+    case 'bounty-merge-intervals': {
+      const intervals: [number, number][] = [];
+      for (let i = n - 1; i >= 0; i--) {
+        const start = i * 2;
+        intervals.push([start, start + (i % 5 === 0 ? 1 : 3)]);
+      }
+      const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+      const out: [number, number][] = [[sorted[0][0], sorted[0][1]]];
+      for (let i = 1; i < sorted.length; i++) {
+        const last = out[out.length - 1];
+        if (sorted[i][0] <= last[1]) last[1] = Math.max(last[1], sorted[i][1]);
+        else out.push([sorted[i][0], sorted[i][1]]);
+      }
+      return { args: [intervals], expected: out };
+    }
+
+    case 'bounty-valid-parens': {
+      const half = Math.max(2, Math.floor(n / 2));
+      const open = '([{' .repeat(Math.ceil(half / 3)).slice(0, half);
+      const map: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+      const close = open.split('').reverse().map((c) => map[c]).join('');
+      return { args: [open + close], expected: true };
+    }
+
+    case 'bounty-largest-rect': {
+      const heights = Array.from({ length: n }, (_, i) => (i % 50) + 1);
+      const st = [-1];
+      let best = 0;
+      for (let i = 0; i <= n; i++) {
+        const h = i === n ? 0 : heights[i];
+        while (st.length > 1 && heights[st[st.length - 1]] > h) {
+          const ht = heights[st.pop()!];
+          const w = i - st[st.length - 1] - 1;
+          if (ht * w > best) best = ht * w;
+        }
+        st.push(i);
+      }
+      return { args: [heights], expected: best };
+    }
+
+    case 'bounty-search-rotated': {
+      const pivot = Math.floor(n * 0.65);
+      const nums = Array.from({ length: n }, (_, i) => ((i + pivot) % n) * 2);
+      const targetIdx = Math.floor(n * 0.8);
+      return { args: [nums, nums[targetIdx]], expected: targetIdx };
+    }
+
+    case 'bounty-ship-packages': {
+      const weights = Array.from({ length: n }, (_, i) => (i % 40) + 5);
+      const days = Math.max(2, Math.floor(n / 10));
+      let lo = 0, hi = 0;
+      for (const w of weights) { if (w > lo) lo = w; hi += w; }
+      while (lo < hi) {
+        const mid = lo + Math.floor((hi - lo) / 2);
+        let need = 1, cur = 0;
+        for (const w of weights) {
+          if (cur + w > mid) { need++; cur = 0; }
+          cur += w;
+        }
+        if (need <= days) hi = mid;
+        else lo = mid + 1;
+      }
+      return { args: [weights, days], expected: lo };
+    }
+
+    case 'bounty-lru-cache': {
+      const cap = Math.max(10, Math.floor(n / 20));
+      const ops: (string | number)[][] = [];
+      const cache = new Map<number, number>();
+      const out: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const k = (i * 17) % (cap * 2);
+        if (i % 3 === 0) {
+          ops.push(['get', k]);
+          if (cache.has(k)) {
+            const v = cache.get(k)!;
+            cache.delete(k); cache.set(k, v);
+            out.push(v);
+          } else out.push(-1);
+        } else {
+          ops.push(['put', k, i]);
+          if (cache.has(k)) cache.delete(k);
+          cache.set(k, i);
+          if (cache.size > cap) {
+            const oldest = cache.keys().next().value!;
+            cache.delete(oldest);
+          }
+        }
+      }
+      return { args: [cap, ops], expected: out };
+    }
+
+    case 'bounty-validate-bst': {
+      // Build a valid complete BST via in-order assignment
+      const tree = new Array<number>(n).fill(0);
+      let counter = 1;
+      const fill = (i: number) => {
+        if (i >= n) return;
+        fill(2 * i + 1);
+        tree[i] = counter++;
+        fill(2 * i + 2);
+      };
+      fill(0);
+      return { args: [tree], expected: true };
+    }
+
+    case 'bounty-right-side-view': {
+      const tree = Array.from({ length: n }, (_, i) => i + 1);
+      const res: number[] = [];
+      let level = [0];
+      while (level.length) {
+        res.push(tree[level[level.length - 1]]);
+        const next: number[] = [];
+        for (const idx of level) {
+          if (2 * idx + 1 < n) next.push(2 * idx + 1);
+          if (2 * idx + 2 < n) next.push(2 * idx + 2);
+        }
+        level = next;
+      }
+      return { args: [tree], expected: res };
+    }
+
+    case 'bounty-top-k-frequent': {
+      const nums: number[] = [];
+      const k = 5;
+      for (let t = 1; t <= k; t++) {
+        for (let c = 0; c < 50 + t * 20; c++) nums.push(t * 1000);
+      }
+      while (nums.length < n) nums.push((nums.length % 1200) + 1);
+      return { args: [nums, k], expected: [1000, 2000, 3000, 4000, 5000], comparator: 'unorderedArray' };
+    }
+
+    case 'bounty-subsets-dup': {
+      const nums = Array.from({ length: n }, (_, i) => Math.floor(i / 2));
+      const a = [...nums].sort((x, y) => x - y);
+      const res: number[][] = [], path: number[] = [];
+      const dfs = (start: number) => {
+        res.push([...path]);
+        for (let i = start; i < a.length; i++) {
+          if (i > start && a[i] === a[i - 1]) continue;
+          path.push(a[i]); dfs(i + 1); path.pop();
+        }
+      };
+      dfs(0);
+      return { args: [nums], expected: res, comparator: 'unorderedNestedArrays' };
+    }
+
+    case 'bounty-n-queens': {
+      const known: Record<number, number> = { 1: 1, 2: 0, 3: 0, 4: 2, 5: 10, 6: 4, 7: 40, 8: 92, 9: 352, 10: 724 };
+      const sz = Math.min(10, Math.max(4, n));
+      return { args: [sz], expected: known[sz] };
+    }
+
+    case 'bounty-rotting-oranges': {
+      const grid = Array.from({ length: n }, () => Array(n).fill(1));
+      grid[0][0] = 2;
+      grid[n - 1][n - 1] = 2;
+      return { args: [grid], expected: n - 1 };
+    }
+
+    case 'bounty-redundant-conn': {
+      const edges: [number, number][] = [];
+      for (let i = 1; i < n; i++) edges.push([i, i + 1]);
+      edges.push([n, 1]);
+      return { args: [edges], expected: [n, 1] };
+    }
+
+    case 'bounty-lcs': {
+      const s1 = Array.from({ length: n }, (_, i) => String.fromCharCode(97 + (i % 7))).join('');
+      const s2 = Array.from({ length: n }, (_, i) => String.fromCharCode(97 + ((i * 2) % 7))).join('');
+      let prev = new Array<number>(n + 1).fill(0);
+      for (let i = 1; i <= n; i++) {
+        const cur = new Array<number>(n + 1).fill(0);
+        for (let j = 1; j <= n; j++) {
+          if (s1[i - 1] === s2[j - 1]) cur[j] = prev[j - 1] + 1;
+          else cur[j] = Math.max(prev[j], cur[j - 1]);
+        }
+        prev = cur;
+      }
+      return { args: [s1, s2], expected: prev[n] };
+    }
+
+    case 'bounty-partition-subset': {
+      const nums = Array.from({ length: n }, (_, i) => (i % 15) + 1);
+      const tot = nums.reduce((a, b) => a + b, 0);
+      if (tot % 2 !== 0) nums[0] += 1;
+      return { args: [nums], expected: true };
+    }
+
+    case 'bounty-lis': {
+      const nums = Array.from({ length: n }, (_, i) => ((i * 73) % 5000));
+      const tails: number[] = [];
+      for (const x of nums) {
+        let lo = 0, hi = tails.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (tails[mid] < x) lo = mid + 1;
+          else hi = mid;
+        }
+        if (lo === tails.length) tails.push(x);
+        else tails[lo] = x;
+      }
+      return { args: [nums], expected: tails.length };
+    }
+
     default:
       throw new Error(`Unknown scale generator: ${generator}`);
   }

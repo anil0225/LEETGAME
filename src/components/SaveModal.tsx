@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { ALL_WORLDS } from '../content/curriculum';
+import { SIGIL_SKINS } from '../content/storyCampaign';
 import { PlayerSaveData } from '../types/game';
 import { sfx } from '../lib/audio';
 
@@ -49,6 +50,8 @@ export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored, onReset 
     resetProgress,
     simulatedDaysOffset,
     advanceSimulatedDays,
+    equippedSigilSkin = 'initiate',
+    equipSigilSkin,
   } = useGameStore();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -357,6 +360,39 @@ export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored, onReset 
             {status.text}
           </div>
         )}
+
+        {/* 3D Player Sigil Cosmetics Wardrobe */}
+        <div className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-3.5 space-y-2.5">
+          <div className="text-xs font-bold uppercase tracking-wider text-violet-300">
+            3D Boss Arena Sigil Evolutions
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {SIGIL_SKINS.map((sk) => {
+              const unlocked = sk.unlockCheck(worldProgress);
+              const active = equippedSigilSkin === sk.id;
+              return (
+                <button
+                  key={sk.id}
+                  disabled={!unlocked}
+                  onClick={() => {
+                    equipSigilSkin(sk.id);
+                    sfx.click(soundEnabled);
+                  }}
+                  className={`rounded-lg border p-2 text-left text-[11px] transition ${
+                    active
+                      ? 'border-amber-400 bg-amber-500/20 text-amber-100'
+                      : unlocked
+                        ? 'border-slate-700 bg-slate-900 text-slate-200 hover:border-violet-400/50 cursor-pointer'
+                        : 'border-slate-800 bg-slate-950/60 text-slate-500 opacity-60 cursor-not-allowed'
+                  }`}
+                >
+                  <div className="font-bold">{sk.name}</div>
+                  <div className="text-[10px] opacity-75">{unlocked ? (active ? 'Equipped ★' : 'Unlocked') : sk.requirement}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* FSRS Rust Time Simulator */}
         <div className="rounded-xl border border-orange-500/25 bg-orange-500/5 p-3.5 space-y-2">

@@ -1,9 +1,9 @@
 import React from 'react';
-import { BookOpen, Flame, Map as MapIcon, Save, Sparkles, Star, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Activity, BookOpen, Flame, Map as MapIcon, Save, Sparkles, Star, Timer, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { ALL_WORLDS } from '../content/curriculum';
 
-export type AppView = 'map' | 'world' | 'codex' | 'blitz';
+export type AppView = 'map' | 'world' | 'codex' | 'blitz' | 'interview' | 'radar';
 
 interface Props {
   activeView: AppView;
@@ -68,6 +68,26 @@ export const TopBar: React.FC<Props> = ({ activeView, onNavigate, onOpenSettings
             }`}
           >
             <Zap className="h-3.5 w-3.5 text-amber-400" /> Blitz 3D
+          </button>
+          <button
+            onClick={() => onNavigate('interview')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              activeView === 'interview'
+                ? 'bg-violet-500/25 text-violet-100 border border-violet-400/50'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Timer className="h-3.5 w-3.5 text-violet-400" /> Interview
+          </button>
+          <button
+            onClick={() => onNavigate('radar')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              activeView === 'radar'
+                ? 'bg-emerald-500/25 text-emerald-100 border border-emerald-400/50'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5 text-emerald-400" /> Radar
           </button>
           <button
             onClick={() => onNavigate('codex')}

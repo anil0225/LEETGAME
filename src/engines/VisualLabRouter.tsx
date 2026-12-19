@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Shuffle } from 'lucide-react';
-import { VisualPuzzleConfig } from '../types/game';
+import { VisualPuzzleConfig, VisualSyncState } from '../types/game';
 import { LinearRailEngine } from './LinearRailEngine';
 import { ContainerTrayEngine } from './ContainerTrayEngine';
 import { NodeBoardEngine } from './NodeBoardEngine';
@@ -20,11 +20,13 @@ export const VisualLabRouter: React.FC<Props> = ({ config, soundEnabled, onCompl
   const [activeConfig, setActiveConfig] = useState<VisualPuzzleConfig>(config);
   const [drillCount, setDrillCount] = useState(0);
   const [solved3D, setSolved3D] = useState(false);
+  const [syncState, setSyncState] = useState<VisualSyncState | undefined>(undefined);
 
   useEffect(() => {
     setActiveConfig(config);
     setDrillCount(0);
     setSolved3D(false);
+    setSyncState(undefined);
   }, [config]);
 
   const supportsProcedural =
@@ -37,6 +39,7 @@ export const VisualLabRouter: React.FC<Props> = ({ config, soundEnabled, onCompl
     setActiveConfig(generateProceduralPuzzle(config));
     setDrillCount((c) => c + 1);
     setSolved3D(false);
+    setSyncState(undefined);
   };
 
   const handleLabComplete = () => {
@@ -46,7 +49,7 @@ export const VisualLabRouter: React.FC<Props> = ({ config, soundEnabled, onCompl
 
   return (
     <div className="space-y-4">
-      <VisualLab3DStage config={activeConfig} solved={solved3D} />
+      <VisualLab3DStage config={activeConfig} solved={solved3D} syncState={syncState} />
 
       {supportsProcedural && (
         <div className="flex items-center justify-end">
@@ -61,7 +64,12 @@ export const VisualLabRouter: React.FC<Props> = ({ config, soundEnabled, onCompl
       )}
 
       {activeConfig.engine === 'linear-rail' && (
-        <LinearRailEngine config={activeConfig} soundEnabled={soundEnabled} onComplete={handleLabComplete} />
+        <LinearRailEngine
+          config={activeConfig}
+          soundEnabled={soundEnabled}
+          onComplete={handleLabComplete}
+          onSyncChange={setSyncState}
+        />
       )}
       {activeConfig.engine === 'container-tray' && (
         <ContainerTrayEngine config={activeConfig} soundEnabled={soundEnabled} onComplete={handleLabComplete} />
@@ -76,7 +84,12 @@ export const VisualLabRouter: React.FC<Props> = ({ config, soundEnabled, onCompl
         <DecisionTreeEngine config={activeConfig} soundEnabled={soundEnabled} onComplete={handleLabComplete} />
       )}
       {activeConfig.engine === 'dp-table' && (
-        <DPTableEngine config={activeConfig} soundEnabled={soundEnabled} onComplete={handleLabComplete} />
+        <DPTableEngine
+          config={activeConfig}
+          soundEnabled={soundEnabled}
+          onComplete={handleLabComplete}
+          onSyncChange={setSyncState}
+        />
       )}
     </div>
   );

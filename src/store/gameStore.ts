@@ -1,6 +1,16 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { Language, PlayerSaveData, WorldId, WorldProgress } from '../types/game';
+import {
+  ActId,
+  InterviewRecord,
+  Language,
+  PatternTelemetry,
+  PillarCategory,
+  PlayerSaveData,
+  SigilSkinId,
+  WorldId,
+  WorldProgress,
+} from '../types/game';
 import { nextStabilityDays } from '../lib/rust';
 
 const DEFAULT_WORLD_PROGRESS: WorldProgress = {
@@ -14,6 +24,16 @@ const DEFAULT_WORLD_PROGRESS: WorldProgress = {
   lastPracticedAt: null,
   stabilityDays: 4,
   reviewCount: 0,
+  bountyStars: {},
+};
+
+const DEFAULT_TELEMETRY: PatternTelemetry = {
+  attempts: 0,
+  passes: 0,
+  edgeFails: 0,
+  scaleFails: 0,
+  blitzHits: 0,
+  blitzMisses: 0,
 };
 
 function todayKey(): string {
@@ -26,19 +46,26 @@ export interface GameState extends PlayerSaveData {
   markStage1Cleared: (worldId: WorldId, nuanceIds?: string[]) => void;
   markStage2Cleared: (worldId: WorldId) => void;
   recordHintUsed: (worldId: WorldId, tier: number) => void;
+  sealAndStartReforge: (worldId: WorldId) => void;
   markStage3Victory: (
     worldId: WorldId,
     opts: {
       usedBossSkip?: boolean;
       nuanceIds?: string[];
+      bountyId?: string;
     }
   ) => { starsEarned: number; xpEarned: number; reforgeRequired: boolean };
   completeRustRefresher: (worldId: WorldId) => void;
   discoverNuances: (ids: string[]) => string[];
   setUserNote: (key: string, note: string) => void;
-  saveDraftCode: (worldId: WorldId, lang: Language, code: string) => void;
+  saveDraftCode: (codeKey: string, lang: Language, code: string) => void;
   advanceSimulatedDays: (days: number) => void;
   recordBlitzRun: (score: number, maxStreak: number) => { xpEarned: number; isNewRecord: boolean };
+  recordPatternTelemetry: (pillar: PillarCategory, delta: Partial<PatternTelemetry>) => void;
+  recordInterviewSession: (record: InterviewRecord) => { xpEarned: number };
+  markStoryActSeen: (act: ActId) => void;
+  equipSigilSkin: (skin: SigilSkinId) => void;
+  markSyntaxDrillCleared: (drillId: string) => void;
   exportSaveJson: () => string;
   importSaveJson: (json: string) => {
     ok: boolean;
@@ -56,7 +83,7 @@ export interface GameState extends PlayerSaveData {
 }
 
 const initialSave: PlayerSaveData = {
-  version: 1,
+  version: 2,
   preferredLanguage: 'python',
   soundEnabled: true,
   xp: 0,
@@ -69,6 +96,11 @@ const initialSave: PlayerSaveData = {
   simulatedDaysOffset: 0,
   blitzHighScore: 0,
   blitzBestStreak: 0,
+  patternStats: {},
+  interviewHistory: [],
+  seenStoryActs: [],
+  equippedSigilSkin: 'initiate',
+  syntaxDrillsCleared: [],
 };
 
 function bumpStreak(state: PlayerSaveData): Partial<PlayerSaveData> {
@@ -148,21 +180,62 @@ export const useGameStore = create<GameState>()(
           };
         }),
 
+      sealAndStartReforge: (worldId) =>
+        set((s) => {
+          const prev = s.worldProgress[worldId] || { ...DEFAULT_WORLD_PROGRESS };
+          return {
+            worldProgress: {
+              ...s.worldProgress,
+              [worldId]: {
+                ...prev,
+                needsReforgeRetry: false,
+                highestHintUsed: Math.min(prev.highestHintUsed, 3),
+              },
+            },
+          };
+        }),
+
       markStage3Victory: (worldId, opts) => {
         const s = get();
         const prev = s.worldProgress[worldId] || { ...DEFAULT_WORLD_PROGRESS };
-        // If player viewed Tier 4 annotated solution and hasn't done a clean retry yet, require 1 clean re-forge
-        if (prev.needsReforgeRetry && !prev.stage3Cleared) {
-          // First submission after Tier 4 clears the reforge flag if they re-typed / passed cleanly,
-          // awarding 1 star so they aren't trapped, while inviting them to retry hint-free for 3 stars.
+
+        // Enforce Tier-4 Study -> Seal & Re-Forge gate on flagship boss clears
+        if (!opts.bountyId && prev.needsReforgeRetry) {
+          return { starsEarned: 0, xpEarned: 0, reforgeRequired: true };
         }
+
         const hint = prev.highestHintUsed;
         const starsEarned = hint === 0 ? 3 : hint <= 2 ? 2 : 1;
-        const bestStars = Math.max(prev.stars, starsEarned);
-        const xpEarned = prev.stage3Cleared ? 50 : 150 + starsEarned * 40;
         const mergedNuances = Array.from(
           new Set([...s.discoveredNuances, ...(opts.nuanceIds || [])])
         );
+
+        // Bonus Bounty Boss clear
+        if (opts.bountyId) {
+          const prevBounties = prev.bountyStars || {};
+          const prevBountyStars = prevBounties[opts.bountyId] || 0;
+          const xpEarned = prevBountyStars > 0 ? 45 : 140 + starsEarned * 30;
+          set({
+            ...bumpStreak(s),
+            xp: s.xp + xpEarned,
+            discoveredNuances: mergedNuances,
+            worldProgress: {
+              ...s.worldProgress,
+              [worldId]: {
+                ...prev,
+                lastPracticedAt: Date.now(),
+                bountyStars: {
+                  ...prevBounties,
+                  [opts.bountyId]: Math.max(prevBountyStars, starsEarned),
+                },
+              },
+            },
+          });
+          return { starsEarned, xpEarned, reforgeRequired: false };
+        }
+
+        const bestStars = Math.max(prev.stars, starsEarned);
+        const xpEarned = prev.stage3Cleared ? 50 : 150 + starsEarned * 40;
         const newStability = nextStabilityDays(prev.stabilityDays, starsEarned);
 
         set({
@@ -177,7 +250,7 @@ export const useGameStore = create<GameState>()(
               stage2Cleared: prev.stage2Cleared || Boolean(opts.usedBossSkip),
               stage3Cleared: true,
               stars: bestStars,
-              highestHintUsed: 0, // reset for future fresh runs
+              highestHintUsed: 0,
               needsReforgeRetry: false,
               usedBossSkip: prev.usedBossSkip || Boolean(opts.usedBossSkip),
               lastPracticedAt: Date.now(),
@@ -225,12 +298,12 @@ export const useGameStore = create<GameState>()(
           userNotes: { ...s.userNotes, [key]: note },
         })),
 
-      saveDraftCode: (worldId, lang, code) =>
+      saveDraftCode: (codeKey, lang, code) =>
         set((s) => ({
           savedCode: {
             ...s.savedCode,
-            [worldId]: {
-              ...(s.savedCode[worldId] || {}),
+            [codeKey]: {
+              ...(s.savedCode[codeKey] || {}),
               [lang]: code,
             },
           },
@@ -253,6 +326,54 @@ export const useGameStore = create<GameState>()(
         return { xpEarned, isNewRecord };
       },
 
+      recordPatternTelemetry: (pillar, delta) =>
+        set((s) => {
+          const prevStats = s.patternStats || {};
+          const cur = prevStats[pillar] || { ...DEFAULT_TELEMETRY };
+          return {
+            patternStats: {
+              ...prevStats,
+              [pillar]: {
+                attempts: cur.attempts + (delta.attempts || 0),
+                passes: cur.passes + (delta.passes || 0),
+                edgeFails: cur.edgeFails + (delta.edgeFails || 0),
+                scaleFails: cur.scaleFails + (delta.scaleFails || 0),
+                blitzHits: cur.blitzHits + (delta.blitzHits || 0),
+                blitzMisses: cur.blitzMisses + (delta.blitzMisses || 0),
+              },
+            },
+          };
+        }),
+
+      recordInterviewSession: (record) => {
+        const s = get();
+        const xpEarned = 100 + record.score * 2;
+        set({
+          ...bumpStreak(s),
+          xp: s.xp + xpEarned,
+          interviewHistory: [record, ...(s.interviewHistory || [])].slice(0, 20),
+        });
+        return { xpEarned };
+      },
+
+      markStoryActSeen: (act) =>
+        set((s) => ({
+          seenStoryActs: Array.from(new Set([...(s.seenStoryActs || []), act])),
+        })),
+
+      equipSigilSkin: (skin) => set({ equippedSigilSkin: skin }),
+
+      markSyntaxDrillCleared: (drillId) =>
+        set((s) => {
+          const prev = s.syntaxDrillsCleared || [];
+          if (prev.includes(drillId)) return s;
+          return {
+            ...bumpStreak(s),
+            xp: s.xp + 25,
+            syntaxDrillsCleared: [...prev, drillId],
+          };
+        }),
+
       exportSaveJson: () => {
         const s = get();
         const payload = {
@@ -271,6 +392,11 @@ export const useGameStore = create<GameState>()(
           simulatedDaysOffset: s.simulatedDaysOffset,
           blitzHighScore: s.blitzHighScore || 0,
           blitzBestStreak: s.blitzBestStreak || 0,
+          patternStats: s.patternStats || {},
+          interviewHistory: s.interviewHistory || [],
+          seenStoryActs: s.seenStoryActs || [],
+          equippedSigilSkin: s.equippedSigilSkin || 'initiate',
+          syntaxDrillsCleared: s.syntaxDrillsCleared || [],
         };
         return JSON.stringify(payload, null, 2);
       },
@@ -306,6 +432,13 @@ export const useGameStore = create<GameState>()(
             savedCode: parsed.savedCode || {},
             blitzHighScore,
             blitzBestStreak,
+            patternStats: parsed.patternStats || {},
+            interviewHistory: Array.isArray(parsed.interviewHistory) ? parsed.interviewHistory : [],
+            seenStoryActs: Array.isArray(parsed.seenStoryActs) ? parsed.seenStoryActs : [],
+            equippedSigilSkin: parsed.equippedSigilSkin || 'initiate',
+            syntaxDrillsCleared: Array.isArray(parsed.syntaxDrillsCleared)
+              ? parsed.syntaxDrillsCleared
+              : [],
           });
 
           const progressValues = Object.values(worldProgress);
@@ -346,6 +479,10 @@ export const useGameStore = create<GameState>()(
           discoveredNuances: [...initialSave.discoveredNuances],
           userNotes: {},
           savedCode: {},
+          patternStats: {},
+          interviewHistory: [],
+          seenStoryActs: [],
+          syntaxDrillsCleared: [],
         }),
     }),
     {

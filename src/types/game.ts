@@ -35,6 +35,31 @@ export type WorldId =
 
 export type StageKey = 'stage1' | 'stage2' | 'stage3';
 
+export type SigilSkinId =
+  | 'initiate'
+  | 'prism-weaver'
+  | 'yggdrasil-crown'
+  | 'aether-torus'
+  | 'grand-cipher';
+
+export type PillarCategory =
+  | 'hashing-prefix'
+  | 'pointers-window'
+  | 'stacks'
+  | 'binary-search'
+  | 'trees-lists-tries'
+  | 'heaps'
+  | 'graphs-backtracking'
+  | 'dp-greedy-bits';
+
+export interface VisualSyncState {
+  activeIndices?: number[];
+  windowRange?: [number, number] | null;
+  highlightMode?: 'neutral' | 'good' | 'error' | 'solved';
+  stackDepth?: number;
+  stepPulse?: number;
+}
+
 export interface LinearRailConfig {
   engine: 'linear-rail';
   mode:
@@ -138,7 +163,7 @@ export interface DecisionTreeConfig {
 
 export interface DPTableConfig {
   engine: 'dp-table';
-  mode: 'dp-1d-robber' | 'dp-2d-paths';
+  mode: 'dp-1d-robber' | 'dp-2d-paths' | 'dp-2d-lcs';
   title: string;
   objective: string;
   invariantHint: string;
@@ -146,6 +171,8 @@ export interface DPTableConfig {
   rows?: number;
   cols?: number;
   blocked?: [number, number][];
+  strA?: string;
+  strB?: string;
   parSteps: number;
 }
 
@@ -177,7 +204,6 @@ export interface BossTestCase {
   name: string;
   args: unknown[];
   expected: unknown;
-  /** Optional comparator mode for unordered arrays or set-like outputs */
   comparator?: 'deepEqual' | 'unorderedArray' | 'unorderedNestedArrays' | 'floatClose';
 }
 
@@ -185,7 +211,6 @@ export interface ScaleTestSpec {
   id: string;
   name: string;
   description: string;
-  /** Generator name executed inside worker to avoid massive JSON payloads */
   generator: string;
   n: number;
   timeLimitMs: number;
@@ -199,6 +224,13 @@ export interface OracleHintTiers {
     javascript: string;
   };
   tier4Walkthrough: string;
+}
+
+export interface BossDialogue {
+  onIntro: string;
+  onShieldCrack: string;
+  onDeflect: string;
+  onDefeat: string;
 }
 
 export interface BossEncounter {
@@ -230,6 +262,7 @@ export interface BossEncounter {
   oracleHints: OracleHintTiers;
   relevantSyntaxIds: string[];
   worldNuanceIds: string[];
+  dialogue?: BossDialogue;
 }
 
 export interface GrimoireCard {
@@ -257,12 +290,12 @@ export interface WorldDefinition {
   isFogGauntlet?: boolean;
   isOptionalPrologue?: boolean;
   prerequisites: WorldId[];
-  /** Grid coordinates (0..100) for DAG layout */
   mapPos: { x: number; y: number };
   accentColor: 'cyan' | 'amber' | 'emerald' | 'violet' | 'crimson';
   visualPuzzle?: VisualPuzzleConfig;
   diagnosisScenarios: DiagnosisScenario[];
   boss: BossEncounter;
+  bountyBosses?: BossEncounter[];
   grimoire: GrimoireCard;
 }
 
@@ -299,9 +332,40 @@ export interface LanguageNuance {
   trapCode: string;
   safeCode: string;
   explanation: string;
-  /** Optional pattern used by static live detector on player's code */
   detectRegex?: string;
   detectFlags?: string;
+}
+
+export interface SyntaxDrillItem {
+  id: string;
+  language: Language;
+  category: string;
+  prompt: string;
+  buggyOrBlank: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface ComplexitySamplePoint {
+  n: number;
+  durationMs: number;
+}
+
+export interface ComplexityProfile {
+  samples: ComplexitySamplePoint[];
+  estimatedClass: string;
+  growthRatio: number;
+}
+
+export interface CustomCaseResult {
+  ok: boolean;
+  userOutput?: string;
+  oracleOutput?: string;
+  matchesOracle: boolean;
+  durationMs: number;
+  stdout: string[];
+  error?: string;
 }
 
 export interface ShieldCaseResult {
@@ -328,19 +392,42 @@ export interface BossRunResult {
   stdout: string[];
   fatalError?: string;
   detectedNuanceIds: string[];
+  complexityProfile?: ComplexityProfile;
 }
 
 export interface WorldProgress {
   stage1Cleared: boolean;
   stage2Cleared: boolean;
   stage3Cleared: boolean;
-  stars: number; // 0..3
-  highestHintUsed: number; // 0..4
+  stars: number;
+  highestHintUsed: number;
   needsReforgeRetry: boolean;
   usedBossSkip: boolean;
   lastPracticedAt: number | null;
   stabilityDays: number;
   reviewCount: number;
+  bountyStars?: Record<string, number>;
+}
+
+export interface PatternTelemetry {
+  attempts: number;
+  passes: number;
+  edgeFails: number;
+  scaleFails: number;
+  blitzHits: number;
+  blitzMisses: number;
+}
+
+export interface InterviewRecord {
+  id: string;
+  date: string;
+  track: 'warmup' | 'standard' | 'senior';
+  verdict: 'Strong Hire' | 'Hire' | 'Lean Hire' | 'Needs Practice';
+  score: number;
+  solvedCount: number;
+  totalProblems: number;
+  durationSec: number;
+  strictMode: boolean;
 }
 
 export interface PlayerSaveData {
@@ -357,4 +444,10 @@ export interface PlayerSaveData {
   simulatedDaysOffset: number;
   blitzHighScore?: number;
   blitzBestStreak?: number;
+  // v2 Deep Mastery + Story & Cosmetics (all optional for full v1 save compatibility)
+  patternStats?: Partial<Record<PillarCategory, PatternTelemetry>>;
+  interviewHistory?: InterviewRecord[];
+  seenStoryActs?: ActId[];
+  equippedSigilSkin?: SigilSkinId;
+  syntaxDrillsCleared?: string[];
 }

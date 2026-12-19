@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import {
+  Activity,
   AlertCircle,
   BookOpen,
   CheckCircle2,
@@ -10,13 +11,16 @@ import {
   Flame,
   Lock,
   Play,
+  ScrollText,
   Sparkles,
   Star,
   Swords,
+  Timer,
   Zap,
 } from 'lucide-react';
-import { StageKey, WorldDefinition, WorldId } from '../types/game';
-import { ACTS, ALL_WORLDS, getNextRecommendedWorld, isWorldUnlocked } from '../content/curriculum';
+import { ActId, StageKey, WorldDefinition, WorldId } from '../types/game';
+import { ACTS, ALL_BOSS_ENTRIES, ALL_WORLDS, getNextRecommendedWorld, isWorldUnlocked } from '../content/curriculum';
+import { ACT_STORIES, FOG_BOSS_PORTRAITS, getPlayerTitle } from '../content/storyCampaign';
 import { useGameStore } from '../store/gameStore';
 import { computeRustPercent, getRustStatus } from '../lib/rust';
 import { sfx } from '../lib/audio';
@@ -26,10 +30,21 @@ interface Props {
   onSelectWorld: (worldId: WorldId, opts?: { initialStage?: StageKey; bossSkip?: boolean }) => void;
   onOpenCodex: () => void;
   onOpenBlitz: () => void;
+  onOpenInterview: () => void;
+  onOpenRadar: () => void;
+  onOpenStory: (act: ActId) => void;
 }
 
-export const SkillTreeMap: React.FC<Props> = ({ onSelectWorld, onOpenCodex, onOpenBlitz }) => {
+export const SkillTreeMap: React.FC<Props> = ({
+  onSelectWorld,
+  onOpenCodex,
+  onOpenBlitz,
+  onOpenInterview,
+  onOpenRadar,
+  onOpenStory,
+}) => {
   const { worldProgress, simulatedDaysOffset, soundEnabled, preferredLanguage } = useGameStore();
+  const rank = getPlayerTitle(worldProgress);
 
   const recommended = getNextRecommendedWorld(worldProgress);
   const rustedWorlds = ALL_WORLDS.filter((w) => {
@@ -51,39 +66,55 @@ export const SkillTreeMap: React.FC<Props> = ({ onSelectWorld, onOpenCodex, onOp
       <div className="arcane-panel rounded-2xl p-6 relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-cyan-300">
-              <Sparkles className="h-3.5 w-3.5" /> 4-Act DAG Skill Tree • Complete LeetCode Mastery
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-cyan-300">
+                <Sparkles className="h-3.5 w-3.5" /> {ALL_BOSS_ENTRIES.length} Dual-Language Coding Bosses
+              </span>
+              <span className={`rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-[11px] font-bold ${rank.color}`}>
+                Title: {rank.title}
+              </span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-100">
-              Master Every Pattern. Solve Any Unseen Problem.
+              Restore the Shattered Lattice. Solve Any LeetCode Problem.
             </h1>
             <p className="text-sm leading-relaxed text-slate-300">
-              Train through <strong>Visual Algorithm Labs</strong>, <strong>Tactical Constraint Loadouts</strong>, and{' '}
-              <strong>3-Shield {preferredLanguage === 'python' ? 'Python' : 'JavaScript'} Coding Bosses</strong>—then prove true transfer inside the{' '}
-              <span className="text-rose-300 font-semibold">Blind Fog-of-War Gauntlets</span> while your{' '}
-              <span className="text-amber-300 font-semibold">Language Nuances Cheat Codex</span> grows automatically.
+              Train through <strong>Live 3D Visual Labs</strong>, <strong>Tactical Loadouts</strong>,{' '}
+              <strong>3-Shield {preferredLanguage === 'python' ? 'Python' : 'JavaScript'} Bosses &amp; Bounties</strong>, and{' '}
+              <strong>Timed Blind Mock Interviews</strong> while tracking your weak spots on the Mastery Radar.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {recommended && (
               <button
                 onClick={() => handleLaunch(recommended)}
-                className="flex items-center justify-center gap-2 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/30 to-emerald-500/30 px-5 py-3 text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan cursor-pointer"
+                className="flex items-center justify-center gap-2 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/30 to-emerald-500/30 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan cursor-pointer"
               >
                 <Play className="h-4 w-4 fill-current" />
                 Next: {recommended.name}
               </button>
             )}
             <button
+              onClick={onOpenInterview}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/50 bg-violet-500/20 px-4 py-2.5 text-xs font-bold text-violet-100 hover:bg-violet-500/30 cursor-pointer"
+            >
+              <Timer className="h-4 w-4" /> Mock Interview
+            </button>
+            <button
+              onClick={onOpenRadar}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-bold text-emerald-100 hover:bg-emerald-500/25 cursor-pointer"
+            >
+              <Activity className="h-4 w-4" /> Mastery Radar
+            </button>
+            <button
               onClick={onOpenBlitz}
-              className="flex items-center justify-center gap-2 rounded-xl border border-rose-400/50 bg-rose-500/20 px-4 py-3 text-sm font-bold text-rose-100 hover:bg-rose-500/30 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-500/20 px-4 py-2.5 text-xs font-bold text-rose-100 hover:bg-rose-500/30 cursor-pointer"
             >
               <Zap className="h-4 w-4 text-amber-300" /> 60s Blitz 3D
             </button>
             <button
               onClick={onOpenCodex}
-              className="flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-sm font-semibold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
             >
               <BookOpen className="h-4 w-4" /> Cheat Codex
             </button>
@@ -124,23 +155,50 @@ export const SkillTreeMap: React.FC<Props> = ({ onSelectWorld, onOpenCodex, onOp
           const actWorlds = ALL_WORLDS.filter((w) => w.act === act.id);
           const actCleared = actWorlds.filter((w) => worldProgress[w.id]?.stage3Cleared).length;
 
+          const story = ACT_STORIES[act.id];
           return (
-            <section key={act.id} className="arcane-panel rounded-2xl p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono-code text-[11px] font-bold text-cyan-300">
-                      {act.roman}
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-slate-100">{act.title}</h2>
+            <section key={act.id} className="arcane-panel overflow-hidden rounded-2xl">
+              {/* Atmospheric Illustrated Act Biome Banner */}
+              <div className="relative h-28 sm:h-32 w-full overflow-hidden border-b border-slate-800/80 bg-slate-950">
+                <img
+                  src={story.bannerArt}
+                  alt={story.biomeName}
+                  className="h-full w-full object-cover opacity-55"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#070b14]/95 via-[#070b14]/70 to-[#070b14]/40" />
+                <div className="absolute inset-0 flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md border border-cyan-500/40 bg-cyan-500/20 px-2 py-0.5 font-mono-code text-[11px] font-bold text-cyan-200 backdrop-blur-sm">
+                        {act.roman}
+                      </span>
+                      <h2 className="font-display text-lg sm:text-xl font-bold text-white drop-shadow">
+                        {act.title} — <span className="text-amber-300/90">{story.biomeName}</span>
+                      </h2>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-300 max-w-2xl">{act.subtitle}</p>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-400">{act.subtitle}</p>
-                </div>
-                <div className="font-mono-code text-xs text-slate-300">
-                  Cleared: <strong className="text-emerald-300">{actCleared}</strong> / {actWorlds.length}
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      onClick={() => {
+                        sfx.click(soundEnabled);
+                        onOpenStory(act.id);
+                      }}
+                      className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-black/60 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20 backdrop-blur-md cursor-pointer"
+                    >
+                      <ScrollText className="h-3.5 w-3.5" /> Story Briefing
+                    </button>
+                    <div className="rounded-xl border border-slate-700/80 bg-black/60 px-3 py-1.5 font-mono-code text-xs text-slate-200 backdrop-blur-md">
+                      Cleared: <strong className="text-emerald-300">{actCleared}</strong> / {actWorlds.length}
+                    </div>
+                  </div>
                 </div>
               </div>
 
+              <div className="p-5">
               <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {actWorlds.map((world) => {
                   const unlocked = isWorldUnlocked(world, worldProgress);
@@ -171,31 +229,42 @@ export const SkillTreeMap: React.FC<Props> = ({ onSelectWorld, onOpenCodex, onOp
                         {/* Top Badges */}
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
-                                world.isFogGauntlet
-                                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                                  : world.isOptionalPrologue
-                                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                                    : prog?.stage3Cleared
-                                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                                      : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300'
-                              }`}
-                            >
-                              {!unlocked ? (
-                                <Lock className="h-4 w-4 text-slate-500" />
-                              ) : world.id === 'fog-act-4' ? (
-                                <Crown className="h-4 w-4" />
-                              ) : world.isFogGauntlet ? (
-                                <CloudFog className="h-4 w-4" />
-                              ) : world.isOptionalPrologue ? (
-                                <Flame className="h-4 w-4" />
-                              ) : prog?.stage3Cleared ? (
-                                <CheckCircle2 className="h-4 w-4" />
-                              ) : (
-                                <Swords className="h-4 w-4" />
-                              )}
-                            </span>
+                            {FOG_BOSS_PORTRAITS[world.id] ? (
+                              <img
+                                src={FOG_BOSS_PORTRAITS[world.id]}
+                                alt={world.name}
+                                className="h-9 w-9 shrink-0 rounded-lg border border-rose-500/50 object-cover bg-slate-950"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                }}
+                              />
+                            ) : (
+                              <span
+                                className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
+                                  world.isFogGauntlet
+                                    ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                                    : world.isOptionalPrologue
+                                      ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                      : prog?.stage3Cleared
+                                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                                        : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300'
+                                }`}
+                              >
+                                {!unlocked ? (
+                                  <Lock className="h-4 w-4 text-slate-500" />
+                                ) : world.id === 'fog-act-4' ? (
+                                  <Crown className="h-4 w-4" />
+                                ) : world.isFogGauntlet ? (
+                                  <CloudFog className="h-4 w-4" />
+                                ) : world.isOptionalPrologue ? (
+                                  <Flame className="h-4 w-4" />
+                                ) : prog?.stage3Cleared ? (
+                                  <CheckCircle2 className="h-4 w-4" />
+                                ) : (
+                                  <Swords className="h-4 w-4" />
+                                )}
+                              </span>
+                            )}
                             <div>
                               <h3 className="text-sm font-bold text-slate-100 leading-tight">
                                 {world.name}
@@ -239,6 +308,11 @@ export const SkillTreeMap: React.FC<Props> = ({ onSelectWorld, onOpenCodex, onOp
                           {rustSt !== 'pristine' && (
                             <span className="rounded bg-orange-500/20 px-1.5 py-0.5 text-orange-200">
                               RUST {rustPct}%
+                            </span>
+                          )}
+                          {world.bountyBosses && world.bountyBosses.length > 0 && (
+                            <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-violet-200">
+                              +{world.bountyBosses.length} BOUNT{world.bountyBosses.length > 1 ? 'IES' : 'Y'}
                             </span>
                           )}
                         </div>
@@ -310,6 +384,7 @@ export const SkillTreeMap: React.FC<Props> = ({ onSelectWorld, onOpenCodex, onOp
                     </motion.div>
                   );
                 })}
+              </div>
               </div>
             </section>
           );

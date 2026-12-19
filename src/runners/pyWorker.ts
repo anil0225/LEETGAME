@@ -1,6 +1,14 @@
-import { BossEncounter, BossRunResult, ShieldCaseResult, ShieldResult } from '../types/game';
+import {
+  BossEncounter,
+  BossRunResult,
+  ComplexitySamplePoint,
+  CustomCaseResult,
+  ShieldCaseResult,
+  ShieldResult,
+} from '../types/game';
 import { compareResults, formatValue } from './comparator';
 import { generateScaleCase } from './scaleGenerators';
+import { buildComplexityProfile } from './complexityClassifier';
 
 interface PyodideInstance {
   runPythonAsync: (code: string) => Promise<unknown>;
@@ -12,8 +20,10 @@ interface PyodideInstance {
 }
 
 interface WorkerPayload {
+  type?: 'boss' | 'custom';
   code: string;
   boss: BossEncounter;
+  customArgs?: unknown[];
 }
 
 let pyodidePromise: Promise<PyodideInstance> | null = null;
@@ -35,7 +45,7 @@ async function ensurePyodide(postStatus: (status: string) => void): Promise<Pyod
 }
 
 const PY_HARNESS = `
-import json, time, io, contextlib, traceback, copy
+import json, time, io, contextlib, copy
 
 def __leetgame_run__(user_code, fn_name, cases_json):
     stdout_buf = io.StringIO()
@@ -86,18 +96,18 @@ interface PyRawResponse {
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
 
 workerScope.onmessage = async (event: MessageEvent<WorkerPayload>) => {
-  const { code, boss } = event.data;
+  const { type, code, boss, customArgs } = event.data;
   const postStatus = (status: string) => workerScope.postMessage({ type: 'status', status });
 
   try {
     const py = await ensurePyodide(postStatus);
-    postStatus('Running Shields 1 & 2 in Python...');
     await py.runPythonAsync(PY_HARNESS);
 
     const runBatch = async (
+      srcCode: string,
       cases: { id: string; args: unknown[] }[]
     ): Promise<PyRawResponse> => {
-      py.globals.set('__lg_code__', code);
+      py.globals.set('__lg_code__', srcCode);
       py.globals.set('__lg_fn__', boss.functionName);
       py.globals.set('__lg_cases__', JSON.stringify(cases));
       const raw = (await py.runPythonAsync(
@@ -106,7 +116,38 @@ workerScope.onmessage = async (event: MessageEvent<WorkerPayload>) => {
       return JSON.parse(raw) as PyRawResponse;
     };
 
-    const batch12 = await runBatch([
+    if (type === 'custom' && customArgs) {
+      postStatus('Running Custom Case vs Python Reference Oracle...');
+      const userRes = await runBatch(code, [{ id: 'custom', args: customArgs }]);
+      const refRes = await runBatch(boss.referenceSolution.python, [{ id: 'oracle', args: customArgs }]);
+      const u = userRes.results[0];
+      const o = refRes.results[0];
+      const comparator = boss.shield1[0]?.comparator || 'deepEqual';
+      const customResult: CustomCaseResult = userRes.fatalError
+        ? { ok: false, matchesOracle: false, durationMs: 0, stdout: userRes.stdout, error: userRes.fatalError }
+        : !u || !u.ok
+          ? {
+              ok: false,
+              oracleOutput: o?.ok ? formatValue(o.actual, 260) : undefined,
+              matchesOracle: false,
+              durationMs: u?.durationMs || 0,
+              stdout: userRes.stdout,
+              error: u?.error || 'Execution error',
+            }
+          : {
+              ok: true,
+              userOutput: formatValue(u.actual, 260),
+              oracleOutput: o?.ok ? formatValue(o.actual, 260) : '(Oracle N/A)',
+              matchesOracle: o?.ok ? compareResults(u.actual, o.actual, comparator) : true,
+              durationMs: u.durationMs,
+              stdout: userRes.stdout,
+            };
+      workerScope.postMessage({ type: 'customResult', customResult });
+      return;
+    }
+
+    postStatus('Running Shields 1 & 2 in Python...');
+    const batch12 = await runBatch(code, [
       ...boss.shield1.map((c) => ({ id: c.id, args: c.args })),
       ...boss.shield2.map((c) => ({ id: c.id, args: c.args })),
     ]);
@@ -129,21 +170,13 @@ workerScope.onmessage = async (event: MessageEvent<WorkerPayload>) => {
 
     const resMap = new Map(batch12.results.map((r) => [r.id, r]));
 
-    const mapShield = (
-      shield: 1 | 2,
-      label: string,
-      suite: BossEncounter['shield1']
-    ): ShieldResult => {
+    const mapShield = (shield: 1 | 2, label: string, suite: BossEncounter['shield1']): ShieldResult => {
       let totalMs = 0;
       const cases: ShieldCaseResult[] = suite.map((tc) => {
         const r = resMap.get(tc.id);
-        if (!r) {
-          return { id: tc.id, name: tc.name, passed: false, durationMs: 0, error: 'Not executed' };
-        }
+        if (!r) return { id: tc.id, name: tc.name, passed: false, durationMs: 0, error: 'Not executed' };
         totalMs += r.durationMs;
-        if (!r.ok) {
-          return { id: tc.id, name: tc.name, passed: false, durationMs: r.durationMs, error: r.error };
-        }
+        if (!r.ok) return { id: tc.id, name: tc.name, passed: false, durationMs: r.durationMs, error: r.error };
         const passed = compareResults(r.actual, tc.expected, tc.comparator || 'deepEqual');
         return {
           id: tc.id,
@@ -169,12 +202,23 @@ workerScope.onmessage = async (event: MessageEvent<WorkerPayload>) => {
     const s3Cases: ShieldCaseResult[] = [];
     let s3Total = 0;
     const allStdout = [...batch12.stdout];
+    let complexityProfile;
 
     if (s1.passed && s2.passed) {
-      postStatus('Testing Shield 3 (Scale / Big-O)...');
+      postStatus('Profiling Shield 3 (3-Point Big-O Curve)...');
       for (const spec of boss.shield3) {
+        const samples: ComplexitySamplePoint[] = [];
+        if (spec.n >= 30) {
+          for (const sn of [Math.max(4, Math.floor(spec.n / 10)), Math.max(8, Math.floor(spec.n / 3))]) {
+            const subGen = generateScaleCase(spec.generator, sn);
+            const subRes = await runBatch(code, [{ id: `sub-${sn}`, args: subGen.args }]);
+            if (subRes.results[0]?.ok) {
+              samples.push({ n: sn, durationMs: subRes.results[0].durationMs });
+            }
+          }
+        }
         const generated = generateScaleCase(spec.generator, spec.n);
-        const res = await runBatch([{ id: spec.id, args: generated.args }]);
+        const res = await runBatch(code, [{ id: spec.id, args: generated.args }]);
         allStdout.push(...res.stdout);
         const r = res.results[0];
         if (!r || !r.ok) {
@@ -188,8 +232,10 @@ workerScope.onmessage = async (event: MessageEvent<WorkerPayload>) => {
           continue;
         }
         s3Total += r.durationMs;
+        samples.push({ n: spec.n, durationMs: r.durationMs });
+        complexityProfile = buildComplexityProfile(samples);
+
         const valueOk = compareResults(r.actual, generated.expected, generated.comparator || 'deepEqual');
-        // Allow slightly wider budget for Python WASM overhead (~3.5x JS budget)
         const pyBudget = Math.max(spec.timeLimitMs * 3.5, 450);
         const timeOk = r.durationMs <= pyBudget;
         s3Cases.push({
@@ -201,7 +247,7 @@ workerScope.onmessage = async (event: MessageEvent<WorkerPayload>) => {
           actual: valueOk ? undefined : formatValue(r.actual),
           error:
             valueOk && !timeOk
-              ? `Time Limit Exceeded: ${r.durationMs}ms > ${Math.round(pyBudget)}ms Python WASM budget (optimize complexity!)`
+              ? `Time Limit Exceeded: ${r.durationMs}ms > ${Math.round(pyBudget)}ms Python WASM budget`
               : undefined,
         });
       }
@@ -230,21 +276,32 @@ workerScope.onmessage = async (event: MessageEvent<WorkerPayload>) => {
       shields: [s1, s2, s3],
       stdout: allStdout.slice(0, 60),
       detectedNuanceIds: [],
+      complexityProfile,
     };
     workerScope.postMessage({ type: 'result', result });
   } catch (err) {
     pyodidePromise = null;
-    const result: BossRunResult = {
-      allPassed: false,
-      shields: [
-        { shield: 1, label: 'Correctness', passed: false, cases: [], totalMs: 0 },
-        { shield: 2, label: 'Edge Cases', passed: false, cases: [], totalMs: 0 },
-        { shield: 3, label: 'Scale / Big-O', passed: false, cases: [], totalMs: 0 },
-      ],
-      stdout: [],
-      fatalError: `Python runtime error: ${err instanceof Error ? err.message : String(err)}. (Pyodide WASM requires an internet connection on first load—or switch to JavaScript for instant offline execution.)`,
-      detectedNuanceIds: [],
-    };
-    workerScope.postMessage({ type: 'result', result });
+    const msg = `Python runtime error: ${err instanceof Error ? err.message : String(err)}.`;
+    if (type === 'custom') {
+      workerScope.postMessage({
+        type: 'customResult',
+        customResult: { ok: false, matchesOracle: false, durationMs: 0, stdout: [], error: msg },
+      });
+      return;
+    }
+    workerScope.postMessage({
+      type: 'result',
+      result: {
+        allPassed: false,
+        shields: [
+          { shield: 1, label: 'Correctness', passed: false, cases: [], totalMs: 0 },
+          { shield: 2, label: 'Edge Cases', passed: false, cases: [], totalMs: 0 },
+          { shield: 3, label: 'Scale / Big-O', passed: false, cases: [], totalMs: 0 },
+        ],
+        stdout: [],
+        fatalError: msg,
+        detectedNuanceIds: [],
+      },
+    });
   }
 };

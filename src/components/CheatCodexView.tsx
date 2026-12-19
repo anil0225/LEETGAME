@@ -9,13 +9,14 @@ import {
   Lock,
   Search,
   Sparkles,
+  Zap,
 } from 'lucide-react';
-import { ALL_WORLDS, LANGUAGE_NUANCES, SYNTAX_CARDS } from '../content/curriculum';
+import { ALL_WORLDS, LANGUAGE_NUANCES, SYNTAX_CARDS, SYNTAX_DRILLS } from '../content/curriculum';
 import { useGameStore } from '../store/gameStore';
 import { generateCheatCodexMarkdown } from '../lib/cheatSheetExport';
 import { sfx } from '../lib/audio';
 
-type CodexTab = 'nuances' | 'grimoire' | 'syntax';
+type CodexTab = 'nuances' | 'grimoire' | 'syntax' | 'drills';
 
 export const CheatCodexView: React.FC = () => {
   const store = useGameStore();
@@ -27,9 +28,12 @@ export const CheatCodexView: React.FC = () => {
     userNotes,
     setUserNote,
     discoverNuances,
+    syntaxDrillsCleared = [],
+    markSyntaxDrillCleared,
   } = store;
 
   const [tab, setTab] = useState<CodexTab>('nuances');
+  const [drillAnswers, setDrillAnswers] = useState<Record<string, number>>({});
   const [langFilter, setLangFilter] = useState<'all' | 'python' | 'javascript'>('all');
   const [showLockedNuances, setShowLockedNuances] = useState(false);
   const [search, setSearch] = useState('');
@@ -164,6 +168,16 @@ export const CheatCodexView: React.FC = () => {
             }`}
           >
             <Code2 className="h-3.5 w-3.5" /> Syntax Cheat Sheet ({SYNTAX_CARDS.length})
+          </button>
+          <button
+            onClick={() => setTab('drills')}
+            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
+              tab === 'drills'
+                ? 'bg-violet-500/20 text-violet-200 border border-violet-400/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Zap className="h-3.5 w-3.5" /> Syntax Drills ({syntaxDrillsCleared.length}/{SYNTAX_DRILLS.length})
           </button>
         </div>
 
@@ -373,6 +387,90 @@ export const CheatCodexView: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {/* TAB 4: INTERACTIVE SYNTAX MUSCLE-MEMORY DRILLS */}
+      {tab === 'drills' && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {SYNTAX_DRILLS.map((drill) => {
+            const picked = drillAnswers[drill.id];
+            const isCorrect = picked === drill.correctIndex;
+            const cleared = syntaxDrillsCleared.includes(drill.id);
+            return (
+              <div
+                key={drill.id}
+                className={`arcane-panel rounded-2xl p-4 space-y-3 ${
+                  cleared ? 'border-emerald-500/40' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono-code text-[10px] font-bold uppercase ${
+                        drill.language === 'python'
+                          ? 'bg-cyan-500/20 text-cyan-300'
+                          : 'bg-amber-500/20 text-amber-300'
+                      }`}
+                    >
+                      {drill.language}
+                    </span>
+                    <span className="text-[11px] text-slate-400">{drill.category}</span>
+                  </div>
+                  {cleared && (
+                    <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                      ✓ MASTERED (+25 XP)
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-xs font-semibold text-slate-100">{drill.prompt}</div>
+                <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-[#060911] p-2.5 font-mono-code text-[11px] text-cyan-200">
+                  {drill.buggyOrBlank}
+                </pre>
+
+                <div className="space-y-1.5">
+                  {drill.options.map((opt, idx) => {
+                    const selected = picked === idx;
+                    const rightOpt = idx === drill.correctIndex;
+                    return (
+                      <button
+                        key={opt}
+                        onClick={() => {
+                          setDrillAnswers((prev) => ({ ...prev, [drill.id]: idx }));
+                          if (rightOpt) {
+                            sfx.step(soundEnabled);
+                            markSyntaxDrillCleared(drill.id);
+                          } else {
+                            sfx.error(soundEnabled);
+                          }
+                        }}
+                        className={`w-full rounded-xl border px-3 py-2 text-left font-mono-code text-xs transition cursor-pointer ${
+                          selected && rightOpt
+                            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
+                            : selected && !rightOpt
+                              ? 'border-rose-500 bg-rose-500/20 text-rose-100'
+                              : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-cyan-400/40'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {picked !== undefined && (
+                  <div
+                    className={`rounded-lg px-3 py-2 text-[11px] ${
+                      isCorrect ? 'bg-emerald-500/15 text-emerald-200' : 'bg-rose-500/15 text-rose-200'
+                    }`}
+                  >
+                    {isCorrect ? '✓ Exact idiom! ' : '✗ Trap caught! '}
+                    {drill.explanation}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

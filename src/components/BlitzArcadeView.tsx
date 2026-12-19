@@ -3,7 +3,19 @@ import * as THREE from 'three';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flame, Heart, Play, RotateCcw, Shield, Sparkles, Trophy, Zap } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
+import { PillarCategory } from '../types/game';
 import { sfx } from '../lib/audio';
+
+const CANNON_TO_PILLAR: Record<CannonId, PillarCategory> = {
+  'hash-prefix': 'hashing-prefix',
+  'pointers-window': 'pointers-window',
+  stack: 'stacks',
+  'binary-search': 'binary-search',
+  heap: 'heaps',
+  graph: 'graphs-backtracking',
+  backtracking: 'graphs-backtracking',
+  'dp-greedy-bits': 'dp-greedy-bits',
+};
 
 type CannonId =
   | 'hash-prefix'
@@ -74,7 +86,7 @@ const BLITZ_DECK: BlitzPrompt[] = [
 ];
 
 export const BlitzArcadeView: React.FC = () => {
-  const { soundEnabled, blitzHighScore = 0, blitzBestStreak = 0, recordBlitzRun } = useGameStore();
+  const { soundEnabled, blitzHighScore = 0, blitzBestStreak = 0, recordBlitzRun, recordPatternTelemetry } = useGameStore();
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
@@ -171,6 +183,7 @@ export const BlitzArcadeView: React.FC = () => {
         setMaxStreak(nextMax);
         setScore((s) => s + pts);
         setBanner({ text: `BLASTED! +${pts} (${mult}x) — ${current.why}`, ok: true });
+        recordPatternTelemetry(CANNON_TO_PILLAR[current.answer], { blitzHits: 1 });
 
         fxRef.current.blastBurst = 1;
         fxRef.current.blastColor = cannon.hex;
@@ -187,6 +200,7 @@ export const BlitzArcadeView: React.FC = () => {
           text: `MISSED! Needed [${rightLabel}] — ${current.why}`,
           ok: false,
         });
+        recordPatternTelemetry(CANNON_TO_PILLAR[current.answer], { blitzMisses: 1 });
         fxRef.current.hitFlash = 1;
         fxRef.current.shake = 0.4;
         sfx.error(soundEnabled);
