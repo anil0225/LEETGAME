@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-obsidian-950: #06090f;
+  --color-obsidian-900: #0b101b;
+  --color-obsidian-850: #101726;
+  --color-obsidian-800: #161f33;
+  --color-obsidian-700: #22304d;
+  --color-arcane-cyan: #22d3ee;
+  --color-arcane-amber: #f59e0b;
+  --color-arcane-emerald: #10b981;
+  --color-arcane-crimson: #f43f5e;
+  --color-arcane-violet: #a78bfa;
+}
+
+@layer base {
+  html, body, #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: #06090f;
+    color: #e2e8f0;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+.arcane-grid-bg {
+  background-color: #06090f;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.08), transparent 36%),
+    radial-gradient(circle at 82% 18%, rgba(245, 158, 11, 0.07), transparent 34%),
+    radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.06), transparent 40%),
+    linear-gradient(rgba(34, 211, 238, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+.arcane-panel {
+  background: linear-gradient(160deg, rgba(16, 23, 38, 0.94), rgba(10, 14, 24, 0.96));
+  border: 1px solid rgba(34, 211, 238, 0.16);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.arcane-panel-amber {
+  background: linear-gradient(160deg, rgba(24, 20, 14, 0.94), rgba(12, 13, 20, 0.96));
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(245, 158, 11, 0.08);
+}
+
+.arcane-glow-cyan {
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.22);
+}
+
+.arcane-glow-amber {
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.24);
+}
+
+.arcane-glow-emerald {
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.24);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(11, 16, 27, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 78, 115, 0.55);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.45);
+}
+
+/* CodeMirror arcane overrides */
+.cm-editor {
+  height: 100%;
+  font-family: var(--font-mono) !important;
+  font-size: 13.5px;
+  background: #070b14 !important;
+}
+.cm-editor.cm-focused {
+  outline: none !important;
+}
+.cm-gutters {
+  background: #0a101d !important;
+  border-right: 1px solid rgba(34, 211, 238, 0.12) !important;
+  color: #475569 !important;
+}
