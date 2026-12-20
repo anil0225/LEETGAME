@@ -6,3 +6,7 @@ dist-ssr/
 .env
 .env.*
 *.tsbuildinfo
+
+# Machine-local graphify runtime & cache files (keep portable graph.json/graph.html/GRAPH_REPORT.md)
+graphify-out/.graphify_*
+graphify-out/cache/
