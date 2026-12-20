@@ -476,7 +476,8 @@ export const Boss3DStage: React.FC<Props> = ({
         inspectOffset.yaw *= 0.92;
         inspectOffset.pitch *= 0.92;
       }
-      const dist = st.slain ? 6.8 : 8.2;
+      const aspectBoost = camera.aspect < 2.25 ? 1.38 : camera.aspect < 3.0 ? 1.16 : 1;
+      const dist = (st.slain ? 6.8 : 8.2) * aspectBoost;
       const swayYaw = Math.sin(t * 0.45) * 0.06 + inspectOffset.yaw;
       const elev = 0.17 + inspectOffset.pitch;
 
@@ -523,7 +524,9 @@ export const Boss3DStage: React.FC<Props> = ({
             : 'border-cyan-500/25'
       }`}
     >
-      {!webglError && <div ref={mountRef} className="h-[220px] sm:h-[245px] w-full select-none" />}
+      {!webglError && (
+        <div ref={mountRef} className="h-[195px] sm:h-[245px] w-full select-none touch-pan-y" />
+      )}
 
       {/* Floating Arcade Combat Callouts */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -545,26 +548,28 @@ export const Boss3DStage: React.FC<Props> = ({
       </div>
 
       {/* Top-Left Boss Identity + Optional Fog Portrait */}
-      <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2.5">
+      <div className="pointer-events-none absolute left-2.5 sm:left-3 top-2.5 sm:top-3 flex items-center gap-2 sm:gap-2.5 max-w-[calc(100%-1.25rem)]">
         {fogPortrait && (
           <img
             src={fogPortrait}
             alt={activeBoss.bossName}
-            className="h-12 w-12 rounded-xl border border-rose-500/60 object-cover bg-slate-950 shadow-lg"
+            className="h-9 w-9 sm:h-12 sm:w-12 rounded-xl border border-rose-500/60 object-cover bg-slate-950 shadow-lg shrink-0"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).style.display = 'none';
             }}
           />
         )}
-        <div className="rounded-xl border border-cyan-500/35 bg-[#060b16]/80 px-3 py-1.5 backdrop-blur-md">
-          <div className="flex items-center gap-2">
-            <Swords className="h-4 w-4 text-amber-400" />
-            <span className="font-display text-sm font-bold text-slate-100">{activeBoss.bossName}</span>
-            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+        <div className="rounded-xl border border-cyan-500/35 bg-[#060b16]/80 px-2.5 sm:px-3 py-1 sm:py-1.5 backdrop-blur-md">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Swords className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-400 shrink-0" />
+            <span className="font-display text-xs sm:text-sm font-bold text-slate-100 truncate">
+              {activeBoss.bossName}
+            </span>
+            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-amber-300 shrink-0">
               {activeBoss.difficulty}
             </span>
           </div>
-          <div className="text-[11px] text-slate-400">
+          <div className="hidden sm:block text-[11px] text-slate-400">
             {activeBoss.bossTitle} • Target {activeBoss.expectedComplexity.time} | {activeBoss.expectedComplexity.space}
           </div>
         </div>
@@ -584,8 +589,8 @@ export const Boss3DStage: React.FC<Props> = ({
       </div>
 
       {/* Bottom 3-Shield Live Status Strip */}
-      <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="rounded-lg border border-cyan-500/30 bg-[#060b16]/80 px-2.5 py-1 text-[10px] font-mono-code text-cyan-300 backdrop-blur-md">
+      <div className="pointer-events-none absolute bottom-2.5 sm:bottom-3 left-2.5 sm:left-3 right-2.5 sm:right-3 flex flex-wrap items-center justify-end sm:justify-between gap-2">
+        <div className="hidden sm:block rounded-lg border border-cyan-500/30 bg-[#060b16]/80 px-2.5 py-1 text-[10px] font-mono-code text-cyan-300 backdrop-blur-md">
           {running
             ? '⚡ RUNESMITH CHANNELING ARCANE BOLTS...'
             : result?.allPassed
@@ -593,7 +598,7 @@ export const Boss3DStage: React.FC<Props> = ({
               : 'DRAG TO INSPECT 3D CONSTRUCTS • STRIKE TO SHATTER HEX DOMES'}
         </div>
 
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1 sm:gap-1.5">
           {([1, 2, 3] as const).map((num) => {
             const sr = result?.shields[num - 1];
             const label = num === 1 ? 'I: Correct' : num === 2 ? 'II: Edges' : 'III: Scale';

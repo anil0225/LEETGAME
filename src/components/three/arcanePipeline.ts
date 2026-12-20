@@ -53,7 +53,11 @@ export function createArcanePipeline(
 
   const width = container.clientWidth || 860;
   const height = container.clientHeight || 240;
-  const dpr = Math.min(window.devicePixelRatio || 1, fxQuality === 'ultra' ? 2 : 1.5);
+  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+  const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    fxQuality === 'ultra' && !isCompactViewport ? 2 : 1.5
+  );
   renderer.setPixelRatio(dpr);
   renderer.setSize(width, height);
   renderer.setClearColor(0x060a14, 1);

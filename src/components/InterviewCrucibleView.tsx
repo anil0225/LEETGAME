@@ -374,7 +374,7 @@ export const InterviewCrucibleView: React.FC = () => {
       {/* Main Interview Split */}
       {curProblem && (
         <div className="grid gap-4 lg:grid-cols-[420px_1fr]">
-          <div className="arcane-panel rounded-2xl p-4 space-y-4 max-h-[660px] overflow-y-auto">
+          <div className="arcane-panel rounded-2xl p-4 space-y-4 lg:max-h-[660px] lg:overflow-y-auto">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-widest text-violet-400">
                 Unlabeled Problem {activeIdx + 1}
@@ -477,7 +477,7 @@ export const InterviewCrucibleView: React.FC = () => {
               </button>
             </div>
 
-            <div className="h-[370px]">
+            <div className="h-[280px] sm:h-[370px]">
               <CodeEditor
                 value={codes[activeIdx] || ''}
                 language={preferredLanguage}

@@ -429,10 +429,10 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
 
   return (
     <div className="arcane-panel relative overflow-hidden rounded-2xl border border-cyan-500/30">
-      <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-[#060a14]/80 px-3 py-1.5 backdrop-blur-md">
-          <Compass className="h-4 w-4 text-cyan-400" />
-          <span className="font-display text-xs font-bold tracking-wider text-cyan-100">
+      <div className="pointer-events-none absolute left-2.5 sm:left-4 right-2.5 sm:right-4 top-2.5 sm:top-3 z-10 flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 rounded-xl border border-cyan-500/30 bg-[#060a14]/80 px-2.5 sm:px-3 py-1 sm:py-1.5 backdrop-blur-md">
+          <Compass className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-400 shrink-0" />
+          <span className="font-display text-[11px] sm:text-xs font-bold tracking-wider text-cyan-100">
             3D ARCANE CITADEL
           </span>
           <span className="hidden sm:inline text-[10px] text-slate-400">
@@ -440,7 +440,7 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
           </span>
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-[#060a14]/80 p-1 backdrop-blur-md text-[11px] font-semibold">
+        <div className="pointer-events-auto flex max-w-full overflow-x-auto no-scrollbar items-center gap-0.5 sm:gap-1 rounded-xl border border-slate-800 bg-[#060a14]/80 p-1 backdrop-blur-md text-[10px] sm:text-[11px] font-semibold">
           {[
             { label: 'All', x: 0, d: 21 },
             { label: 'Act 0–I', x: -7.2, d: 13.5 },
@@ -451,7 +451,7 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
             <button
               key={preset.label}
               onClick={() => focusAct(preset.x, preset.d)}
-              className="rounded-lg px-2 py-1 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-200 cursor-pointer"
+              className="whitespace-nowrap rounded-lg px-2 py-1 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-200 cursor-pointer"
             >
               {preset.label}
             </button>
@@ -459,7 +459,7 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
           <button
             onClick={() => setAutoRotate((v) => !v)}
             title="Toggle Auto-Orbit"
-            className={`rounded-lg p-1 cursor-pointer ${
+            className={`rounded-lg p-1 cursor-pointer shrink-0 ${
               autoRotate ? 'bg-cyan-500/25 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -468,9 +468,9 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
         </div>
       </div>
 
-      <div ref={mountRef} className="h-[340px] sm:h-[380px] w-full select-none" />
+      <div ref={mountRef} className="h-[255px] sm:h-[380px] w-full select-none touch-pan-y" />
 
-      <div className="pointer-events-none absolute bottom-3 left-4 right-4 z-10 flex flex-wrap items-end justify-between gap-3">
+      <div className="pointer-events-none absolute bottom-2.5 sm:bottom-3 left-2.5 sm:left-4 right-2.5 sm:right-4 z-10 flex flex-wrap items-end justify-end sm:justify-between gap-2 sm:gap-3">
         {hoveredWorld ? (
           <div className="rounded-xl border border-cyan-400/50 bg-[#060b16]/90 px-4 py-2.5 backdrop-blur-md arcane-glow-cyan">
             <div className="flex items-center gap-2">
@@ -502,7 +502,7 @@ export const Citadel3DMap: React.FC<Props> = ({ onSelectWorld }) => {
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-800/80 bg-[#060b16]/75 px-3 py-1.5 text-[11px] text-slate-400 backdrop-blur-md flex items-center gap-3">
+          <div className="hidden sm:flex rounded-xl border border-slate-800/80 bg-[#060b16]/75 px-3 py-1.5 text-[11px] text-slate-400 backdrop-blur-md items-center gap-3">
             <span className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-cyan-400" /> Next Target
             </span>

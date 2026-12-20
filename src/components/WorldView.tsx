@@ -88,7 +88,7 @@ export const WorldView: React.FC<Props> = ({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 space-y-5">
+    <div className="mx-auto max-w-7xl px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
       {/* World Header & 3-Stage Stepper */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -120,14 +120,14 @@ export const WorldView: React.FC<Props> = ({
         </div>
 
         {/* 3-Stage Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full lg:w-auto overflow-x-auto no-scrollbar items-center gap-2 pb-0.5">
           {hasVisualLab && (
             <button
               onClick={() => {
                 sfx.click(soundEnabled);
                 setStage('stage1');
               }}
-              className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              className={`whitespace-nowrap shrink-0 flex items-center gap-1.5 rounded-xl border px-3 sm:px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                 stage === 'stage1'
                   ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100 arcane-glow-cyan'
                   : progress?.stage1Cleared
@@ -145,7 +145,7 @@ export const WorldView: React.FC<Props> = ({
               sfx.click(soundEnabled);
               setStage('stage2');
             }}
-            className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+            className={`whitespace-nowrap shrink-0 flex items-center gap-1.5 rounded-xl border px-3 sm:px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
               stage === 'stage2'
                 ? 'border-amber-400 bg-amber-500/20 text-amber-100 arcane-glow-amber'
                 : progress?.stage2Cleared
@@ -162,7 +162,7 @@ export const WorldView: React.FC<Props> = ({
               sfx.click(soundEnabled);
               setStage('stage3');
             }}
-            className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+            className={`whitespace-nowrap shrink-0 flex items-center gap-1.5 rounded-xl border px-3 sm:px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
               stage === 'stage3'
                 ? 'border-rose-400 bg-rose-500/20 text-rose-100'
                 : progress?.stage3Cleared
@@ -182,7 +182,7 @@ export const WorldView: React.FC<Props> = ({
                   sfx.click(soundEnabled);
                   setConfirmWorldReset(true);
                 }}
-                className="flex items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                className="whitespace-nowrap shrink-0 flex items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Reset World
               </button>

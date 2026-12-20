@@ -488,7 +488,7 @@ export const BlitzArcadeView: React.FC = () => {
 
       {/* 3D Arcade Viewport + Incoming Threat Overlay */}
       <div className="arcane-panel relative overflow-hidden rounded-2xl border border-cyan-500/30">
-        <div ref={mountRef} className="h-[250px] sm:h-[280px] w-full" />
+        <div ref={mountRef} className="h-[220px] sm:h-[280px] w-full touch-pan-y select-none" />
 
         {phase === 'ready' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060a14]/70 backdrop-blur-xs p-6 text-center space-y-4">

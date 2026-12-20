@@ -409,7 +409,7 @@ export const BossArena: React.FC<Props> = ({
       {/* Main Split Arena */}
       <div className="grid gap-4 lg:grid-cols-[430px_1fr]">
         {/* Left Tactical Panel */}
-        <div className="arcane-panel flex flex-col rounded-2xl overflow-hidden max-h-[720px]">
+        <div className="arcane-panel flex flex-col rounded-2xl overflow-hidden lg:max-h-[720px]">
           <div className="grid grid-cols-3 border-b border-slate-800 bg-slate-950/80 text-xs font-semibold">
             <button
               onClick={() => setLeftTab('briefing')}
@@ -594,7 +594,8 @@ export const BossArena: React.FC<Props> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Python 3 (WASM)
+                  <span className="sm:hidden">Python</span>
+                  <span className="hidden sm:inline">Python 3 (WASM)</span>
                 </button>
                 <button
                   onClick={() => setLanguage('javascript')}
@@ -604,7 +605,8 @@ export const BossArena: React.FC<Props> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  JavaScript (Worker)
+                  <span className="sm:hidden">JS</span>
+                  <span className="hidden sm:inline">JavaScript (Worker)</span>
                 </button>
               </div>
               <button
@@ -618,14 +620,14 @@ export const BossArena: React.FC<Props> = ({
             <button
               disabled={running}
               onClick={handleRun}
-              className="flex items-center gap-2 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/30 to-emerald-500/30 px-5 py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50 arcane-glow-cyan cursor-pointer"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/30 to-emerald-500/30 px-5 py-2.5 sm:py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50 arcane-glow-cyan cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               {running ? runStatus || 'Running...' : 'Strike Boss (Cmd/Ctrl+Enter)'}
             </button>
           </div>
 
-          <div className="h-[340px]">
+          <div className="h-[280px] sm:h-[340px]">
             <CodeEditor value={code} language={lang} onChange={handleCodeChange} onRunShortcut={handleRun} />
           </div>
 

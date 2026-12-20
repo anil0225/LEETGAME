@@ -93,7 +93,7 @@ export const App: React.FC = () => {
         onOpenGuide={() => setGuideOpen(true)}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 pb-20 md:pb-0">
         {view === 'map' && (
           <SkillTreeMap
             onSelectWorld={handleSelectWorld}

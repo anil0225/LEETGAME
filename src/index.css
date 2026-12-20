@@ -23,7 +23,25 @@
     font-family: var(--font-sans);
     background-color: #06090f;
     color: #e2e8f0;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  button, a {
+    touch-action: manipulation;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 .font-display {
@@ -89,8 +107,13 @@
 .cm-editor {
   height: 100%;
   font-family: var(--font-mono) !important;
-  font-size: 13.5px;
+  font-size: 12.5px;
   background: #070b14 !important;
+}
+@media (min-width: 640px) {
+  .cm-editor {
+    font-size: 13.5px;
+  }
 }
 .cm-editor.cm-focused {
   outline: none !important;

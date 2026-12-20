@@ -65,13 +65,28 @@ export const SpotlightTour: React.FC<Props> = ({ active, onFinish }) => {
     }
 
     const step = TOUR_STEPS[stepIdx];
+    const findVisibleTarget = (): HTMLElement | null => {
+      const nodes = Array.from(
+        document.querySelectorAll(`[data-tour="${step.target}"]`)
+      ) as HTMLElement[];
+      for (const node of nodes) {
+        const r = node.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return node;
+      }
+      return nodes[0] || null;
+    };
+
     const measure = () => {
-      const el = document.querySelector(`[data-tour="${step.target}"]`) as HTMLElement | null;
+      const el = findVisibleTarget();
       if (!el) {
         setRect(null);
         return;
       }
       const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) {
+        setRect(null);
+        return;
+      }
       const pad = 8;
       setRect({
         top: Math.max(4, r.top - pad),
@@ -81,7 +96,7 @@ export const SpotlightTour: React.FC<Props> = ({ active, onFinish }) => {
       });
     };
 
-    const el = document.querySelector(`[data-tour="${step.target}"]`) as HTMLElement | null;
+    const el = findVisibleTarget();
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
     }

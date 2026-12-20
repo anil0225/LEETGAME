@@ -84,7 +84,7 @@ export const SkillTreeMap: React.FC<Props> = ({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
+    <div className="mx-auto max-w-7xl px-3 sm:px-4 py-4 sm:py-6 space-y-5 sm:space-y-6">
       {/* Interactive 3D Arcane Citadel Overworld */}
       <div data-tour="citadel">
         <Citadel3DMap onSelectWorld={(worldId) => onSelectWorld(worldId)} />
@@ -264,7 +264,7 @@ export const SkillTreeMap: React.FC<Props> = ({
 
             <button
               onClick={() => handleLaunch(recommended, { initialStage: nextStage })}
-              className="flex items-center justify-center gap-2 rounded-xl border border-cyan-400/70 bg-gradient-to-r from-cyan-500/35 to-emerald-500/35 px-5 py-3 text-xs sm:text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan transition cursor-pointer shrink-0"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-cyan-400/70 bg-gradient-to-r from-cyan-500/35 to-emerald-500/35 px-5 py-3 text-xs sm:text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan transition cursor-pointer shrink-0"
             >
               <Play className="h-4 w-4 fill-current" />
               {nextStageLabel}
