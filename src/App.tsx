@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActId, StageKey, WorldId } from './types/game';
 import { WORLD_MAP } from './content/curriculum';
 import { useGameStore } from './store/gameStore';
@@ -32,6 +32,10 @@ export const App: React.FC = () => {
   const [storyAct, setStoryAct] = useState<ActId | null>(null);
   const [guideOpen, setGuideOpen] = useState<boolean>(() => xp === 0 && !onboardingDismissed);
   const [tourActive, setTourActive] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [view, selectedWorldId]);
 
   const handleSelectWorld = (
     worldId: WorldId,
@@ -125,6 +129,7 @@ export const App: React.FC = () => {
             initialStage={initialStage}
             bossSkipMode={bossSkipMode}
             onBackToMap={() => setView('map')}
+            onSelectWorld={(wid) => handleSelectWorld(wid)}
             onOpenCodex={() => setView('codex')}
           />
         )}

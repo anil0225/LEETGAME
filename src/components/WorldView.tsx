@@ -10,7 +10,7 @@ import {
   Sparkles,
   Swords,
 } from 'lucide-react';
-import { StageKey, WorldDefinition } from '../types/game';
+import { StageKey, WorldDefinition, WorldId } from '../types/game';
 import { useGameStore } from '../store/gameStore';
 import { computeRustPercent, getRustStatus } from '../lib/rust';
 import { VisualLabRouter } from '../engines/VisualLabRouter';
@@ -23,6 +23,7 @@ interface Props {
   initialStage?: StageKey;
   bossSkipMode?: boolean;
   onBackToMap: () => void;
+  onSelectWorld: (worldId: WorldId) => void;
   onOpenCodex: () => void;
 }
 
@@ -31,6 +32,7 @@ export const WorldView: React.FC<Props> = ({
   initialStage,
   bossSkipMode = false,
   onBackToMap,
+  onSelectWorld,
   onOpenCodex,
 }) => {
   const {
@@ -67,6 +69,10 @@ export const WorldView: React.FC<Props> = ({
     setSelectedBountyId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world.id, initialStage, bossSkipMode]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [world.id, stage, selectedBountyId]);
 
   const rustPct = computeRustPercent(progress, Date.now(), simulatedDaysOffset);
   const rustStatus = getRustStatus(rustPct);
@@ -313,6 +319,7 @@ export const WorldView: React.FC<Props> = ({
             bountyId={selectedBountyId || undefined}
             usedBossSkip={bossSkipMode || (!progress?.stage1Cleared && !progress?.stage2Cleared)}
             onVictoryBackToMap={onBackToMap}
+            onSelectNextWorld={onSelectWorld}
             onOpenCodex={onOpenCodex}
           />
         </div>

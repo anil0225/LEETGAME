@@ -14,6 +14,7 @@ import {
 import { ALL_WORLDS, LANGUAGE_NUANCES, SYNTAX_CARDS, SYNTAX_DRILLS } from '../content/curriculum';
 import { useGameStore } from '../store/gameStore';
 import { generateCheatCodexMarkdown } from '../lib/cheatSheetExport';
+import { InlineMarkdown } from './InlineMarkdown';
 import { sfx } from '../lib/audio';
 
 type CodexTab = 'nuances' | 'grimoire' | 'syntax' | 'drills';
@@ -249,7 +250,9 @@ export const CheatCodexView: React.FC = () => {
                         </span>
                         <span className="text-[11px] text-slate-400">{n.category}</span>
                       </div>
-                      <h3 className="mt-1 text-sm font-bold text-slate-100">{n.title}</h3>
+                      <h3 className="mt-1 text-sm font-bold text-slate-100">
+                        <InlineMarkdown text={n.title} />
+                      </h3>
                     </div>
                     {!unlocked && (
                       <button
@@ -261,7 +264,9 @@ export const CheatCodexView: React.FC = () => {
                     )}
                   </div>
 
-                  <p className="text-xs leading-relaxed text-slate-300">{n.explanation}</p>
+                  <p className="text-xs leading-relaxed text-slate-300">
+                    <InlineMarkdown text={n.explanation} />
+                  </p>
 
                   <div className="grid gap-2 sm:grid-cols-2 font-mono-code text-[11px]">
                     <div className="rounded-lg border border-rose-500/30 bg-rose-950/25 p-2.5">

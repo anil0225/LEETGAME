@@ -1,7 +1,39 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, CloudFog, Compass, ShieldAlert, Sparkles } from 'lucide-react';
 import { DiagnosisScenario } from '../types/game';
 import { sfx } from '../lib/audio';
+import { InlineMarkdown } from './InlineMarkdown';
+
+function hashString(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function deterministicShuffle(items: string[], seedKey: string, avoidFirst?: string): string[] {
+  const arr = [...items];
+  if (arr.length <= 1) return arr;
+  let state = hashString(seedKey) || 1;
+  const nextRand = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  // If requested, prevent the correct answer from always landing in slot #1
+  if (avoidFirst && arr[0] === avoidFirst && arr.length > 1) {
+    const swapIdx = 1 + (hashString(seedKey + ':swap') % (arr.length - 1));
+    [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
+  }
+  return arr;
+}
 
 interface Props {
   scenarios: DiagnosisScenario[];
@@ -35,6 +67,28 @@ export const Stage2Loadout: React.FC<Props> = ({
   }, [scenarios]);
 
   const current = scenarios[index];
+
+  const shuffled = useMemo(() => {
+    if (!current) {
+      return { patterns: [] as string[], invariants: [] as string[], complexities: [] as string[] };
+    }
+    // Deterministically shuffle each column; prevent all 3 columns from simultaneously placing the answer at slot #0
+    const patterns = deterministicShuffle(current.patternOptions, `${current.id}:pattern`);
+    const invariants = deterministicShuffle(
+      current.invariantOptions,
+      `${current.id}:invariant`,
+      patterns[0] === current.correctPattern ? current.correctInvariant : undefined
+    );
+    const complexities = deterministicShuffle(
+      current.complexityOptions,
+      `${current.id}:complexity`,
+      patterns[0] === current.correctPattern || invariants[0] === current.correctInvariant
+        ? current.correctComplexity
+        : undefined
+    );
+    return { patterns, invariants, complexities };
+  }, [current]);
+
   if (!current) return null;
 
   const handleEngage = () => {
@@ -116,7 +170,9 @@ export const Stage2Loadout: React.FC<Props> = ({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-slate-100">{current.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{current.problemSummary}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+              <InlineMarkdown text={current.problemSummary} />
+            </p>
           </div>
         </div>
 
@@ -141,7 +197,7 @@ export const Stage2Loadout: React.FC<Props> = ({
         {/* Slot 1: Pattern */}
         <div className="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-2.5">
           <div className="text-xs font-bold uppercase tracking-wider text-cyan-400">1. Primary Pattern</div>
-          {current.patternOptions.map((opt) => (
+          {shuffled.patterns.map((opt) => (
             <button
               key={opt}
               disabled={status === 'correct'}
@@ -155,7 +211,7 @@ export const Stage2Loadout: React.FC<Props> = ({
                   : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
               }`}
             >
-              {opt}
+              <InlineMarkdown text={opt} />
             </button>
           ))}
         </div>
@@ -163,7 +219,7 @@ export const Stage2Loadout: React.FC<Props> = ({
         {/* Slot 2: Core Invariant */}
         <div className="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-2.5">
           <div className="text-xs font-bold uppercase tracking-wider text-amber-400">2. Core Invariant</div>
-          {current.invariantOptions.map((opt) => (
+          {shuffled.invariants.map((opt) => (
             <button
               key={opt}
               disabled={status === 'correct'}
@@ -177,7 +233,7 @@ export const Stage2Loadout: React.FC<Props> = ({
                   : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
               }`}
             >
-              {opt}
+              <InlineMarkdown text={opt} />
             </button>
           ))}
         </div>
@@ -185,7 +241,7 @@ export const Stage2Loadout: React.FC<Props> = ({
         {/* Slot 3: Complexity */}
         <div className="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-2.5">
           <div className="text-xs font-bold uppercase tracking-wider text-emerald-400">3. Target Complexity</div>
-          {current.complexityOptions.map((opt) => (
+          {shuffled.complexities.map((opt) => (
             <button
               key={opt}
               disabled={status === 'correct'}
@@ -218,7 +274,9 @@ export const Stage2Loadout: React.FC<Props> = ({
           <div className="flex items-center gap-2 text-sm font-bold text-emerald-200">
             <CheckCircle2 className="h-5 w-5 text-emerald-400" /> Loadout Verified — Signal Decoded!
           </div>
-          <p className="text-sm text-slate-200">{current.signalBreakdown}</p>
+          <p className="text-sm text-slate-200">
+            <InlineMarkdown text={current.signalBreakdown} />
+          </p>
         </div>
       )}
 

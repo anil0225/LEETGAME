@@ -16,6 +16,7 @@ import { ALL_BOSS_ENTRIES, LANGUAGE_NUANCES, SYNTAX_CARDS } from '../content/cur
 import { useGameStore } from '../store/gameStore';
 import { runBossCode } from '../runners/codeRunner';
 import { CodeEditor } from './CodeEditor';
+import { InlineMarkdown } from './InlineMarkdown';
 import { sfx } from '../lib/audio';
 
 type TrackId = 'warmup' | 'standard' | 'senior';
@@ -380,7 +381,9 @@ export const InterviewCrucibleView: React.FC = () => {
                 Unlabeled Problem {activeIdx + 1}
               </span>
               <h2 className="text-lg font-bold text-slate-100">{curProblem.problemTitle}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">{curProblem.statement}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                <InlineMarkdown text={curProblem.statement} />
+              </p>
             </div>
 
             <div className="flex flex-wrap gap-1.5">

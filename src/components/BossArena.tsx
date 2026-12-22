@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   Code2,
@@ -18,14 +19,15 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { BossEncounter, BossRunResult, CustomCaseResult, Language, WorldDefinition } from '../types/game';
-import { LANGUAGE_NUANCES, SYNTAX_CARDS } from '../content/curriculum';
+import { BossEncounter, BossRunResult, CustomCaseResult, Language, WorldDefinition, WorldId } from '../types/game';
+import { ALL_WORLDS, getNextRecommendedWorld, isWorldUnlocked, LANGUAGE_NUANCES, SYNTAX_CARDS } from '../content/curriculum';
 import { WORLD_TO_PILLAR } from '../content/storyCampaign';
 import { useGameStore } from '../store/gameStore';
 import { runBossCode, runCustomBossCase } from '../runners/codeRunner';
 import { CodeEditor } from './CodeEditor';
 import { Boss3DStage } from './three/Boss3DStage';
 import { ComplexityChart } from './ComplexityChart';
+import { InlineMarkdown } from './InlineMarkdown';
 import { sfx } from '../lib/audio';
 
 interface Props {
@@ -34,6 +36,7 @@ interface Props {
   bountyId?: string;
   usedBossSkip?: boolean;
   onVictoryBackToMap: () => void;
+  onSelectNextWorld?: (worldId: WorldId) => void;
   onOpenCodex: () => void;
 }
 
@@ -46,6 +49,7 @@ export const BossArena: React.FC<Props> = ({
   bountyId,
   usedBossSkip,
   onVictoryBackToMap,
+  onSelectNextWorld,
   onOpenCodex,
 }) => {
   const boss = bossOverride || world.boss;
@@ -71,6 +75,18 @@ export const BossArena: React.FC<Props> = ({
   const lang: Language = preferredLanguage;
   const progress = worldProgress[world.id];
   const needsReforge = !bountyId && Boolean(progress?.needsReforgeRetry);
+  const nextRecommendedWorld = useMemo(() => {
+    const curIdx = ALL_WORLDS.findIndex((w) => w.id === world.id);
+    const forward = ALL_WORLDS.find(
+      (w, idx) =>
+        idx > curIdx &&
+        isWorldUnlocked(w, worldProgress) &&
+        !worldProgress[w.id]?.stage3Cleared
+    );
+    if (forward) return forward;
+    const rec = getNextRecommendedWorld(worldProgress);
+    return rec && rec.id !== world.id ? rec : null;
+  }, [worldProgress, world.id]);
 
   const [leftTab, setLeftTab] = useState<LeftTab>('briefing');
   const [bottomTab, setBottomTab] = useState<BottomTab>('telemetry');
@@ -323,7 +339,7 @@ export const BossArena: React.FC<Props> = ({
                 if (!n) return null;
                 return (
                   <div key={nid} className="mt-1 text-xs text-amber-100/90">
-                    <strong>{n.title}:</strong> {n.explanation}
+                    <strong><InlineMarkdown text={n.title} />:</strong> <InlineMarkdown text={n.explanation} />
                   </div>
                 );
               })}
@@ -388,6 +404,17 @@ export const BossArena: React.FC<Props> = ({
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
+                {nextRecommendedWorld && onSelectNextWorld && (
+                  <button
+                    onClick={() => {
+                      sfx.click(soundEnabled);
+                      onSelectNextWorld(nextRecommendedWorld.id);
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl border border-cyan-400/70 bg-gradient-to-r from-cyan-500/35 to-emerald-500/35 px-4 py-2 text-xs font-bold text-white hover:brightness-110 arcane-glow-cyan cursor-pointer"
+                  >
+                    Next World: {nextRecommendedWorld.name} <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
                   onClick={onOpenCodex}
                   className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/30 cursor-pointer"
@@ -398,7 +425,7 @@ export const BossArena: React.FC<Props> = ({
                   onClick={onVictoryBackToMap}
                   className="rounded-xl border border-emerald-400/60 bg-emerald-500/25 px-4 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/35 cursor-pointer"
                 >
-                  Return to Skill Tree →
+                  Return to Skill Tree
                 </button>
               </div>
             </div>
@@ -448,7 +475,9 @@ export const BossArena: React.FC<Props> = ({
               <>
                 <div>
                   <h3 className="text-base font-bold text-slate-100">{boss.problemTitle}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-300">{boss.statement}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    <InlineMarkdown text={boss.statement} />
+                  </p>
                 </div>
 
                 <div>
@@ -480,7 +509,11 @@ export const BossArena: React.FC<Props> = ({
                         <span className="text-slate-500">Output: </span>
                         {ex.output}
                       </div>
-                      {ex.explanation && <div className="font-sans text-[11px] text-slate-400 pt-1">{ex.explanation}</div>}
+                      {ex.explanation && (
+                        <div className="font-sans text-[11px] text-slate-400 pt-1">
+                          <InlineMarkdown text={ex.explanation} />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -523,7 +556,11 @@ export const BossArena: React.FC<Props> = ({
                       </div>
                       {unlocked && (
                         <>
-                          {h.body && <p className="text-xs leading-relaxed text-slate-300">{h.body}</p>}
+                          {h.body && (
+                            <p className="text-xs leading-relaxed text-slate-300">
+                              <InlineMarkdown text={h.body} />
+                            </p>
+                          )}
                           {h.code && (
                             <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-[#060911] p-2.5 font-mono-code text-[11px] text-cyan-200">
                               {h.code.trim()}
