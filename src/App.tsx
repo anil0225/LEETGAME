@@ -15,6 +15,7 @@ import { StarterTrack, WelcomeGuideModal } from './components/WelcomeGuideModal'
 import { SpotlightTour } from './components/SpotlightTour';
 import { Footer } from './components/Footer';
 import { LegalDocType, LegalModal } from './components/LegalModal';
+import { BlitzChallenge, parseBlitzChallengeParams } from './lib/dailySeed';
 
 export const App: React.FC = () => {
   const {
@@ -26,13 +27,18 @@ export const App: React.FC = () => {
     completeSpotlightTour,
   } = useGameStore();
 
-  const [view, setView] = useState<AppView>('map');
+  const [blitzChallenge, setBlitzChallenge] = useState<BlitzChallenge | null>(() =>
+    typeof window !== 'undefined' ? parseBlitzChallengeParams(window.location.search) : null
+  );
+  const [view, setView] = useState<AppView>(() => (blitzChallenge ? 'blitz' : 'map'));
   const [selectedWorldId, setSelectedWorldId] = useState<WorldId>('basics-forge');
   const [initialStage, setInitialStage] = useState<StageKey | undefined>(undefined);
   const [bossSkipMode, setBossSkipMode] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [storyAct, setStoryAct] = useState<ActId | null>(null);
-  const [guideOpen, setGuideOpen] = useState<boolean>(() => xp === 0 && !onboardingDismissed);
+  const [guideOpen, setGuideOpen] = useState<boolean>(
+    () => !blitzChallenge && xp === 0 && !onboardingDismissed
+  );
   const [tourActive, setTourActive] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDocType>(null);
 
@@ -114,7 +120,17 @@ export const App: React.FC = () => {
           />
         )}
 
-        {view === 'blitz' && <BlitzArcadeView />}
+        {view === 'blitz' && (
+          <BlitzArcadeView
+            initialChallenge={blitzChallenge}
+            onClearChallenge={() => {
+              setBlitzChallenge(null);
+              if (typeof window !== 'undefined' && window.location.search) {
+                window.history.replaceState({}, '', window.location.pathname);
+              }
+            }}
+          />
+        )}
 
         {view === 'interview' && <InterviewCrucibleView />}
 

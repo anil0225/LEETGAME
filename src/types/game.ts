@@ -444,6 +444,10 @@ export interface PlayerSaveData {
   simulatedDaysOffset: number;
   blitzHighScore?: number;
   blitzBestStreak?: number;
+  dailyBlitzScores?: Record<
+    string,
+    { score: number; streak: number; outcomes: ('hit' | 'miss')[] }
+  >;
   // v2 Deep Mastery + Story & Cosmetics (all optional for full v1 save compatibility)
   patternStats?: Partial<Record<PillarCategory, PatternTelemetry>>;
   interviewHistory?: InterviewRecord[];

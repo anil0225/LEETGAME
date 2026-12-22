@@ -15,6 +15,11 @@ import { buildComplexityProfile } from '../runners/complexityClassifier';
 import { detectCodeNuances } from '../lib/nuanceDetector';
 import { computeRustPercent, nextStabilityDays } from '../lib/rust';
 import { generateCheatCodexMarkdown } from '../lib/cheatSheetExport';
+import {
+  generateSeededSequence,
+  getDailyBlitzNumber,
+  parseBlitzChallengeParams,
+} from '../lib/dailySeed';
 import { useGameStore } from '../store/gameStore';
 
 describe('LeetGame v2 Curriculum & DAG Integrity', () => {
@@ -251,5 +256,29 @@ describe('v2 Mastery Systems — Profiler, Custom Oracle, Re-Forge Gate & Save C
     expect(md).not.toContain(' ; ');
     expect(md).toContain('Input Constraint (N) → Target Big-O Reference');
     expect(md).toContain('Data Structures Complexity Reference');
+  });
+
+  it('generates deterministic Daily Blitz sequences per UTC date and parses friend challenge URLs', () => {
+    const deck = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    const seq1 = generateSeededSequence(deck, '2026-12-22', 25);
+    const seq2 = generateSeededSequence(deck, '2026-12-22', 25);
+    const seqOther = generateSeededSequence(deck, '2026-12-23', 25);
+
+    expect(seq1).toEqual(seq2);
+    expect(seq1).not.toEqual(seqOther);
+    for (let i = 1; i < seq1.length; i++) {
+      expect(seq1[i]).not.toBe(seq1[i - 1]);
+    }
+    expect(getDailyBlitzNumber('2026-12-01')).toBe(1);
+    expect(getDailyBlitzNumber('2026-12-22')).toBe(22);
+
+    const parsed = parseBlitzChallengeParams('?blitz=2026-12-22&target=2450&from=Alex');
+    expect(parsed).toEqual({
+      dateKey: '2026-12-22',
+      blitzNumber: 22,
+      targetScore: 2450,
+      fromName: 'Alex',
+    });
+    expect(parseBlitzChallengeParams('')).toBeNull();
   });
 });

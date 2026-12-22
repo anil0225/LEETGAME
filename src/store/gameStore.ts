@@ -60,7 +60,11 @@ export interface GameState extends PlayerSaveData {
   setUserNote: (key: string, note: string) => void;
   saveDraftCode: (codeKey: string, lang: Language, code: string) => void;
   advanceSimulatedDays: (days: number) => void;
-  recordBlitzRun: (score: number, maxStreak: number) => { xpEarned: number; isNewRecord: boolean };
+  recordBlitzRun: (
+    score: number,
+    maxStreak: number,
+    dailyMeta?: { dateKey: string; outcomes: ('hit' | 'miss')[] }
+  ) => { xpEarned: number; isNewRecord: boolean };
   recordPatternTelemetry: (pillar: PillarCategory, delta: Partial<PatternTelemetry>) => void;
   recordInterviewSession: (record: InterviewRecord) => { xpEarned: number };
   markStoryActSeen: (act: ActId) => void;
@@ -100,6 +104,7 @@ const initialSave: PlayerSaveData = {
   simulatedDaysOffset: 0,
   blitzHighScore: 0,
   blitzBestStreak: 0,
+  dailyBlitzScores: {},
   patternStats: {},
   interviewHistory: [],
   seenStoryActs: [],
@@ -321,16 +326,28 @@ export const useGameStore = create<GameState>()(
       advanceSimulatedDays: (days) =>
         set((s) => ({ simulatedDaysOffset: Math.max(0, s.simulatedDaysOffset + days) })),
 
-      recordBlitzRun: (score, maxStreak) => {
+      recordBlitzRun: (score, maxStreak, dailyMeta) => {
         const s = get();
         const prevHigh = s.blitzHighScore || 0;
         const isNewRecord = score > prevHigh && score > 0;
         const xpEarned = Math.min(200, Math.round(score / 15));
+        const nextDaily = { ...(s.dailyBlitzScores || {}) };
+        if (dailyMeta?.dateKey) {
+          const prevDay = nextDaily[dailyMeta.dateKey];
+          if (!prevDay || score >= prevDay.score) {
+            nextDaily[dailyMeta.dateKey] = {
+              score,
+              streak: maxStreak,
+              outcomes: dailyMeta.outcomes,
+            };
+          }
+        }
         set({
           ...bumpStreak(s),
           xp: s.xp + xpEarned,
           blitzHighScore: Math.max(prevHigh, score),
           blitzBestStreak: Math.max(s.blitzBestStreak || 0, maxStreak),
+          dailyBlitzScores: nextDaily,
         });
         return { xpEarned, isNewRecord };
       },
@@ -414,6 +431,7 @@ export const useGameStore = create<GameState>()(
           simulatedDaysOffset: s.simulatedDaysOffset,
           blitzHighScore: s.blitzHighScore || 0,
           blitzBestStreak: s.blitzBestStreak || 0,
+          dailyBlitzScores: s.dailyBlitzScores || {},
           patternStats: s.patternStats || {},
           interviewHistory: s.interviewHistory || [],
           seenStoryActs: s.seenStoryActs || [],

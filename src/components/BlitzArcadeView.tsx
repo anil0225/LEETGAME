@@ -1,10 +1,32 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, Heart, Play, RotateCcw, Shield, Sparkles, Trophy, Zap } from 'lucide-react';
+import {
+  Calendar,
+  Check,
+  Flame,
+  Heart,
+  Link2,
+  Play,
+  RotateCcw,
+  Shield,
+  Sparkles,
+  Swords,
+  Target,
+  Trophy,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import { PillarCategory } from '../types/game';
 import { sfx } from '../lib/audio';
+import {
+  BlitzChallenge,
+  buildBlitzChallengeUrl,
+  generateSeededSequence,
+  getDailyBlitzNumber,
+  getUtcDateKey,
+} from '../lib/dailySeed';
 import { createArcanePipeline, neonCoreMat } from './three/arcanePipeline';
 import { buildBitFamiliar, buildBlitzDrone, buildRunesmithHero } from './three/arcaneSculptures';
 
@@ -87,11 +109,17 @@ const BLITZ_DECK: BlitzPrompt[] = [
   { prompt: 'Every integer appears twice except ONE — find it in O(1) space', constraint: 'N <= 10^5 • O(1) space', answer: 'dp-greedy-bits', why: 'Pair cancellation `x ^ x == 0` -> Bitwise XOR.' },
 ];
 
-export const BlitzArcadeView: React.FC = () => {
+interface Props {
+  initialChallenge?: BlitzChallenge | null;
+  onClearChallenge?: () => void;
+}
+
+export const BlitzArcadeView: React.FC<Props> = ({ initialChallenge, onClearChallenge }) => {
   const {
     soundEnabled,
     blitzHighScore = 0,
     blitzBestStreak = 0,
+    dailyBlitzScores = {},
     equippedSigilSkin = 'initiate',
     fxQuality = 'ultra',
     recordBlitzRun,
@@ -99,13 +127,28 @@ export const BlitzArcadeView: React.FC = () => {
   } = useGameStore();
   const mountRef = useRef<HTMLDivElement | null>(null);
 
+  const todayDateKey = useMemo(() => getUtcDateKey(), []);
+  const [mode, setMode] = useState<'daily' | 'practice'>('daily');
+  const activeDateKey = initialChallenge?.dateKey || todayDateKey;
+  const activeBlitzNumber = getDailyBlitzNumber(activeDateKey);
+  const dailySequence = useMemo(
+    () => generateSeededSequence(BLITZ_DECK, activeDateKey, 80),
+    [activeDateKey]
+  );
+  const dailyBest = dailyBlitzScores[activeDateKey];
+
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [timeLeft, setTimeLeft] = useState(60);
   const [hearts, setHearts] = useState(3);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
-  const [current, setCurrent] = useState<BlitzPrompt>(() => BLITZ_DECK[0]);
+  const [outcomes, setOutcomes] = useState<('hit' | 'miss')[]>([]);
+  const [copiedChallenge, setCopiedChallenge] = useState(false);
+  const waveIdxRef = useRef(0);
+  const outcomesRef = useRef<('hit' | 'miss')[]>([]);
+
+  const [current, setCurrent] = useState<BlitzPrompt>(() => dailySequence[0] || BLITZ_DECK[0]);
   const [banner, setBanner] = useState<{ text: string; ok: boolean } | null>(null);
   const [summary, setSummary] = useState<{ xpEarned: number; isNewRecord: boolean } | null>(null);
 
@@ -121,28 +164,49 @@ export const BlitzArcadeView: React.FC = () => {
     hitFlash: 0,
   });
 
-  const pickNextPrompt = useCallback((prevPrompt?: string) => {
-    const pool = BLITZ_DECK.filter((p) => p.prompt !== prevPrompt);
-    const next = pool[Math.floor(Math.random() * pool.length)];
-    setCurrent(next);
-    fxRef.current.meteorZ = -13;
-    const cannon = CANNONS.find((c) => c.id === next.answer);
-    fxRef.current.meteorColor = cannon?.hex ?? 0xf59e0b;
-  }, []);
+  const pickNextPrompt = useCallback(
+    (prevPrompt?: string, forceMode?: 'daily' | 'practice') => {
+      const effectiveMode = forceMode ?? mode;
+      let next: BlitzPrompt;
+      if (effectiveMode === 'daily') {
+        const idx = waveIdxRef.current % dailySequence.length;
+        waveIdxRef.current += 1;
+        next = dailySequence[idx] || BLITZ_DECK[0];
+      } else {
+        const pool = BLITZ_DECK.filter((p) => p.prompt !== prevPrompt);
+        next = pool[Math.floor(Math.random() * pool.length)];
+      }
+      setCurrent(next);
+      fxRef.current.meteorZ = -13;
+      const cannon = CANNONS.find((c) => c.id === next.answer);
+      fxRef.current.meteorColor = cannon?.hex ?? 0xf59e0b;
+    },
+    [mode, dailySequence]
+  );
 
   const endGame = useCallback(
     (finalScore: number, finalMaxStreak: number) => {
       setPhase('over');
       fxRef.current.playing = false;
-      const res = recordBlitzRun(finalScore, finalMaxStreak);
+      const res = recordBlitzRun(
+        finalScore,
+        finalMaxStreak,
+        mode === 'daily' ? { dateKey: activeDateKey, outcomes: outcomesRef.current } : undefined
+      );
       setSummary(res);
       sfx.victory(soundEnabled);
     },
-    [recordBlitzRun, soundEnabled]
+    [recordBlitzRun, soundEnabled, mode, activeDateKey]
   );
 
-  const startGame = () => {
+  const startGame = (overrideMode?: 'daily' | 'practice') => {
+    const targetMode = overrideMode ?? mode;
+    if (overrideMode) setMode(overrideMode);
     sfx.laserCast(soundEnabled);
+    waveIdxRef.current = 0;
+    outcomesRef.current = [];
+    setOutcomes([]);
+    setCopiedChallenge(false);
     setPhase('playing');
     setTimeLeft(60);
     setHearts(3);
@@ -153,7 +217,19 @@ export const BlitzArcadeView: React.FC = () => {
     setSummary(null);
     fxRef.current.playing = true;
     fxRef.current.meteorSpeed = 0.052;
-    pickNextPrompt();
+    pickNextPrompt(undefined, targetMode);
+  };
+
+  const handleCopyChallengeLink = async () => {
+    const url = buildBlitzChallengeUrl(activeDateKey, score || dailyBest?.score || 0);
+    try {
+      await navigator.clipboard.writeText(url);
+      sfx.victory(soundEnabled);
+      setCopiedChallenge(true);
+      window.setTimeout(() => setCopiedChallenge(false), 2200);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
   };
 
   // Timer countdown
@@ -192,6 +268,8 @@ export const BlitzArcadeView: React.FC = () => {
         setStreak(nextStreak);
         setMaxStreak(nextMax);
         setScore((s) => s + pts);
+        outcomesRef.current = [...outcomesRef.current, 'hit'];
+        setOutcomes(outcomesRef.current);
         setBanner({ text: `BLASTED! +${pts} (${mult}x) — ${current.why}`, ok: true });
         recordPatternTelemetry(CANNON_TO_PILLAR[current.answer], { blitzHits: 1 });
 
@@ -205,6 +283,8 @@ export const BlitzArcadeView: React.FC = () => {
         const nextHearts = hearts - 1;
         setStreak(0);
         setHearts(nextHearts);
+        outcomesRef.current = [...outcomesRef.current, 'miss'];
+        setOutcomes(outcomesRef.current);
         const rightLabel = CANNONS.find((c) => c.id === current.answer)?.label;
         setBanner({
           text: `MISSED! Needed [${rightLabel}] — ${current.why}`,
@@ -245,6 +325,8 @@ export const BlitzArcadeView: React.FC = () => {
     const nextHearts = hearts - 1;
     setStreak(0);
     setHearts(nextHearts);
+    outcomesRef.current = [...outcomesRef.current, 'miss'];
+    setOutcomes(outcomesRef.current);
     const rightLabel = CANNONS.find((c) => c.id === current.answer)?.label;
     setBanner({ text: `CORE IMPACT! Answer was [${rightLabel}] — ${current.why}`, ok: false });
     fxRef.current.hitFlash = 1;
@@ -437,28 +519,116 @@ export const BlitzArcadeView: React.FC = () => {
   }, [equippedSigilSkin, fxQuality]);
 
   const multiplier = streak >= 8 ? '3x OVERDRIVE' : streak >= 4 ? '2x HOT' : streak >= 2 ? '1.5x COMBO' : '1x';
+  const challengeTarget = initialChallenge?.targetScore || 0;
+  const beatChallenge = challengeTarget > 0 && score > challengeTarget;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
+    <div className="mx-auto max-w-6xl px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      {/* Friend Challenge Banner (Zero-Backend URL Challenge) */}
+      {initialChallenge && (
+        <div className="rounded-2xl border border-amber-400/55 bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-cyan-500/15 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 arcane-glow-amber">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/20 text-amber-200">
+              <Swords className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                Friend Challenge • Daily Blitz #{initialChallenge.blitzNumber} ({initialChallenge.dateKey})
+              </div>
+              <div className="text-sm font-bold text-white">
+                {initialChallenge.fromName ? `${initialChallenge.fromName} scored ` : 'Challenger scored '}
+                <span className="font-mono-code text-amber-300">
+                  {challengeTarget > 0 ? challengeTarget.toLocaleString() : 'a run'}
+                </span>{' '}
+                — Think you can beat them on the exact same wave seed?
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {phase !== 'playing' && (
+              <button
+                onClick={() => startGame('daily')}
+                className="flex items-center gap-1.5 rounded-xl border border-emerald-400/60 bg-emerald-500/25 px-4 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-500/35 cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" /> Accept Challenge
+              </button>
+            )}
+            {onClearChallenge && (
+              <button
+                onClick={onClearChallenge}
+                aria-label="Dismiss challenge banner"
+                className="rounded-lg border border-slate-700 bg-slate-900/70 p-1.5 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Top Arcade HUD */}
       <div className="arcane-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-rose-500/50 bg-rose-500/20 text-rose-300">
             <Zap className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="font-display text-xl font-bold text-slate-100">
-              PATTERN BLITZ <span className="text-amber-400">3D ARCADE</span>
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-slate-100">
+                PATTERN BLITZ <span className="text-amber-400">3D ARCADE</span>
+              </h1>
+              {/* Daily Seeded vs Practice Switcher */}
+              <div className="flex items-center rounded-lg border border-slate-800 bg-slate-950/90 p-0.5 text-[11px] font-bold">
+                <button
+                  disabled={phase === 'playing'}
+                  onClick={() => setMode('daily')}
+                  className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition cursor-pointer disabled:opacity-60 ${
+                    mode === 'daily'
+                      ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/45'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Calendar className="h-3 w-3" /> Daily #{activeBlitzNumber}
+                </button>
+                <button
+                  disabled={phase === 'playing'}
+                  onClick={() => setMode('practice')}
+                  className={`rounded-md px-2.5 py-1 transition cursor-pointer disabled:opacity-60 ${
+                    mode === 'practice'
+                      ? 'bg-amber-500/25 text-amber-200 border border-amber-400/45'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Practice
+                </button>
+              </div>
+            </div>
             <p className="text-xs text-slate-400">
-              60-Second Interview Reflex Trainer • Blast incoming constraint meteors with keys <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-cyan-300">1–8</kbd> or click!
+              {mode === 'daily'
+                ? `Shared UTC Seed (${activeDateKey}) • Everyone gets the exact same wave order today!`
+                : 'Unlimited random wave order • Practice unlabeled pattern reflexes'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 font-mono-code text-xs">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 font-mono-code text-xs">
+          {challengeTarget > 0 && mode === 'daily' && (
+            <div
+              className={`rounded-xl border px-3 py-2 font-bold flex items-center gap-1 ${
+                beatChallenge
+                  ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-200'
+                  : 'border-amber-400/50 bg-amber-500/15 text-amber-200'
+              }`}
+            >
+              <Target className="h-3.5 w-3.5" />
+              {beatChallenge ? `BEATEN! (>${challengeTarget})` : `TARGET: ${challengeTarget}`}
+            </div>
+          )}
           <div className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-amber-300">
-            BEST: <strong>{blitzHighScore}</strong> ({blitzBestStreak} streak)
+            {mode === 'daily' && dailyBest
+              ? `TODAY: ${dailyBest.score}`
+              : `BEST: ${blitzHighScore}`}{' '}
+            <span className="text-slate-500">({blitzBestStreak}🔥)</span>
           </div>
           <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-cyan-200">
             SCORE: <strong>{score}</strong>
@@ -491,22 +661,38 @@ export const BlitzArcadeView: React.FC = () => {
         <div ref={mountRef} className="h-[220px] sm:h-[280px] w-full touch-pan-y select-none" />
 
         {phase === 'ready' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060a14]/70 backdrop-blur-xs p-6 text-center space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-amber-200">
-              <Sparkles className="h-3.5 w-3.5" /> Train Pure Unlabeled Pattern Reflexes
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060a14]/72 backdrop-blur-xs p-5 text-center space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-amber-200">
+              <Sparkles className="h-3.5 w-3.5" />
+              {mode === 'daily'
+                ? `Daily Blitz #${activeBlitzNumber} • Shared Global Seed`
+                : 'Practice Mode • Unlimited Random Waves'}
             </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
+            <h2 className="font-display text-xl sm:text-3xl font-bold text-white">
               Defend the Arcane Core!
             </h2>
-            <p className="max-w-lg text-sm text-slate-300">
-              Unseen LeetCode constraint meteors rush your 3D Core. Fire the matching Pattern Cannon (<kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-cyan-300">1–8</kbd>) before impact to stack 3x Overdrive multipliers and earn bonus XP!
+            <p className="max-w-lg text-xs sm:text-sm text-slate-300">
+              Unseen coding interview constraint drones rush your 3D Core. Fire the matching Pattern Cannon (
+              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-cyan-300">1–8</kbd>) before impact to stack 3x multipliers!
             </p>
-            <button
-              onClick={startGame}
-              className="flex items-center gap-2 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/35 to-emerald-500/35 px-7 py-3 text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan cursor-pointer"
-            >
-              <Play className="h-4 w-4 fill-current" /> Launch 60s Blitz
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                onClick={() => startGame()}
+                className="flex items-center gap-2 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/35 to-emerald-500/35 px-6 py-2.5 text-sm font-bold text-white hover:brightness-110 arcane-glow-cyan cursor-pointer"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                {mode === 'daily' ? `Launch Daily Blitz #${activeBlitzNumber}` : 'Launch Practice Blitz'}
+              </button>
+              {mode === 'daily' && dailyBest && (
+                <button
+                  onClick={handleCopyChallengeLink}
+                  className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+                >
+                  {copiedChallenge ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {copiedChallenge ? 'Challenge Link Copied!' : `Challenge Friend (Beat ${dailyBest.score})`}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -527,26 +713,56 @@ export const BlitzArcadeView: React.FC = () => {
         )}
 
         {phase === 'over' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060a14]/80 backdrop-blur-sm p-6 text-center space-y-3">
-            <div className="flex items-center gap-2 font-display text-2xl font-bold text-amber-300">
-              <Trophy className="h-6 w-6" /> BLITZ COMPLETE!
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060a14]/84 backdrop-blur-sm p-5 text-center space-y-2.5">
+            <div className="flex items-center gap-2 font-display text-xl sm:text-2xl font-bold text-amber-300">
+              <Trophy className="h-6 w-6" />
+              {mode === 'daily' ? `DAILY BLITZ #${activeBlitzNumber} COMPLETE!` : 'BLITZ COMPLETE!'}
             </div>
-            <div className="flex flex-wrap justify-center gap-4 font-mono-code text-sm">
+            <div className="flex flex-wrap justify-center gap-4 font-mono-code text-xs sm:text-sm">
               <span className="text-cyan-300">Score: <strong>{score}</strong></span>
               <span className="text-amber-300">Best Streak: <strong>{maxStreak}</strong></span>
               {summary && <span className="text-emerald-300">+{summary.xpEarned} XP Earned!</span>}
             </div>
+            {outcomes.length > 0 && (
+              <div className="text-sm tracking-widest" aria-label="Wave outcomes">
+                {outcomes.slice(0, 20).map((o) => (o === 'hit' ? '🟢' : '🔴')).join('')}
+              </div>
+            )}
+            {challengeTarget > 0 && mode === 'daily' && (
+              <div
+                className={`rounded-full border px-3 py-1 text-xs font-bold ${
+                  beatChallenge
+                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                    : 'border-rose-400/50 bg-rose-500/15 text-rose-200'
+                }`}
+              >
+                {beatChallenge
+                  ? `🏆 CHALLENGE CONQUERED! You beat ${initialChallenge?.fromName || 'the challenger'}'s ${challengeTarget} by +${score - challengeTarget}!`
+                  : `So close! Needed ${challengeTarget - score + 1} more pts to beat ${challengeTarget}.`}
+              </div>
+            )}
             {summary?.isNewRecord && (
-              <div className="rounded-full border border-amber-400/60 bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-200">
+              <div className="rounded-full border border-amber-400/60 bg-amber-500/20 px-3 py-0.5 text-[11px] font-bold text-amber-200">
                 ★ NEW PERSONAL HIGH SCORE! ★
               </div>
             )}
-            <button
-              onClick={startGame}
-              className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-400/60 bg-emerald-500/25 px-6 py-2.5 text-sm font-bold text-emerald-100 hover:bg-emerald-500/35 cursor-pointer"
-            >
-              <RotateCcw className="h-4 w-4" /> Play Again
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                onClick={() => startGame()}
+                className="flex items-center gap-2 rounded-xl border border-emerald-400/60 bg-emerald-500/25 px-5 py-2 text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-500/35 cursor-pointer"
+              >
+                <RotateCcw className="h-4 w-4" /> Play Again
+              </button>
+              {mode === 'daily' && (
+                <button
+                  onClick={handleCopyChallengeLink}
+                  className="flex items-center gap-1.5 rounded-xl border border-cyan-400/60 bg-cyan-500/20 px-4 py-2 text-xs sm:text-sm font-bold text-cyan-100 hover:bg-cyan-500/30 cursor-pointer"
+                >
+                  {copiedChallenge ? <Check className="h-4 w-4 text-emerald-400" /> : <Link2 className="h-4 w-4" />}
+                  {copiedChallenge ? 'Challenge Link Copied!' : 'Copy Friend Challenge Link'}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
