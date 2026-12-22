@@ -20,7 +20,7 @@ const TOUR_STEPS: TourStep[] = [
     target: 'next-quest',
     title: '2. Follow Your Current Mission',
     body: 'Never wonder what to click next! This mission tracker always tells you the exact next stage or World to tackle — from Basics Forge all the way to the Singularity.',
-    tip: 'Click the bright "Launch Next Step" button whenever you return.',
+    tip: 'Click "Start Step 1: Visual Lab" (or your current active stage CTA) whenever you return.',
   },
   {
     target: 'citadel',
@@ -87,27 +87,33 @@ export const SpotlightTour: React.FC<Props> = ({ active, onFinish }) => {
         setRect(null);
         return;
       }
-      const pad = 8;
-      setRect({
-        top: Math.max(4, r.top - pad),
-        left: Math.max(4, r.left - pad),
-        width: Math.min(window.innerWidth - 8, r.width + pad * 2),
-        height: r.height + pad * 2,
-      });
+      const pad = 6;
+      const top = Math.max(4, Math.min(window.innerHeight - 20, r.top - pad));
+      const left = Math.max(4, r.left - pad);
+      const width = Math.min(window.innerWidth - left - 4, r.width + pad * 2);
+      const height = Math.min(window.innerHeight - top - 4, r.height + pad * 2);
+      setRect({ top, left, width, height });
     };
 
     const el = findVisibleTarget();
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      const r = el.getBoundingClientRect();
+      const stickyOffset = 76;
+      if (r.top < stickyOffset || r.bottom > window.innerHeight - 24) {
+        const targetY = window.scrollY + r.top - Math.max(stickyOffset, (window.innerHeight - r.height) / 2);
+        window.scrollTo({ top: Math.max(0, targetY), behavior: 'auto' });
+      }
     }
 
     measure();
-    const t1 = window.setTimeout(measure, 240);
-    const t2 = window.setTimeout(measure, 520);
+    const raf = window.requestAnimationFrame(measure);
+    const t1 = window.setTimeout(measure, 120);
+    const t2 = window.setTimeout(measure, 360);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
 
     return () => {
+      window.cancelAnimationFrame(raf);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.removeEventListener('resize', measure);

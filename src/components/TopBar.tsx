@@ -67,7 +67,7 @@ export const TopBar: React.FC<Props> = ({
               <div className="font-display text-base sm:text-lg font-bold tracking-wider text-slate-100 leading-tight">
                 LEET<span className="text-cyan-400">GAME</span>
               </div>
-              <div className="hidden sm:block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400/80">
+              <div className="hidden 2xl:block text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400/80">
                 Arcane Circuitry • DSA Mastery
               </div>
             </div>
@@ -76,57 +76,59 @@ export const TopBar: React.FC<Props> = ({
           {/* Desktop Primary Nav */}
           <nav
             data-tour="modes"
-            className="hidden md:flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-1"
+            className="hidden md:flex items-center gap-1 lg:gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-1 shrink-0"
           >
             <button
               onClick={() => onNavigate('map')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1 lg:gap-1.5 rounded-lg px-2 lg:px-2.5 2xl:px-3 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 activeView === 'map' || activeView === 'world'
                   ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <MapIcon className="h-3.5 w-3.5" /> Skill Tree
+              <MapIcon className="h-3.5 w-3.5 shrink-0" /> Skill Tree
             </button>
             <button
               onClick={() => onNavigate('blitz')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1 lg:gap-1.5 rounded-lg px-2 lg:px-2.5 2xl:px-3 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 activeView === 'blitz'
                   ? 'bg-rose-500/25 text-rose-100 border border-rose-400/50'
                   : 'text-rose-300/90 hover:text-rose-200'
               }`}
             >
-              <Zap className="h-3.5 w-3.5 text-amber-400" /> Blitz 3D
+              <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" /> Blitz 3D
             </button>
             <button
               onClick={() => onNavigate('interview')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1 lg:gap-1.5 rounded-lg px-2 lg:px-2.5 2xl:px-3 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 activeView === 'interview'
                   ? 'bg-violet-500/25 text-violet-100 border border-violet-400/50'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Timer className="h-3.5 w-3.5 text-violet-400" /> Interview
+              <Timer className="h-3.5 w-3.5 text-violet-400 shrink-0" /> Interview
             </button>
             <button
               onClick={() => onNavigate('radar')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1 lg:gap-1.5 rounded-lg px-2 lg:px-2.5 2xl:px-3 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 activeView === 'radar'
                   ? 'bg-emerald-500/25 text-emerald-100 border border-emerald-400/50'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Activity className="h-3.5 w-3.5 text-emerald-400" /> Radar
+              <Activity className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> Radar
             </button>
             <button
               onClick={() => onNavigate('codex')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1 lg:gap-1.5 rounded-lg px-2 lg:px-2.5 2xl:px-3 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 activeView === 'codex'
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <BookOpen className="h-3.5 w-3.5" /> Cheat Codex
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden lg:inline">Cheat Codex</span>
+              <span className="lg:hidden">Codex</span>
               <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono-code text-[10px] text-amber-300">
                 {discoveredNuances.length}
               </span>
@@ -134,8 +136,8 @@ export const TopBar: React.FC<Props> = ({
           </nav>
 
           {/* Right HUD Stats + Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 text-xs">
-            <div className="hidden xl:flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 font-mono-code">
+          <div className="flex items-center gap-1.5 text-xs shrink-0">
+            <div className="hidden xl:flex items-center gap-2 2xl:gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-2.5 2xl:px-3 py-1.5 font-mono-code whitespace-nowrap">
               <span className="text-cyan-300 font-semibold" title="Total XP">
                 {xp} XP
               </span>
@@ -143,12 +145,12 @@ export const TopBar: React.FC<Props> = ({
               <span className="flex items-center gap-1 text-amber-300" title="Total Mastery Stars">
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {totalStars}/{ALL_WORLDS.length * 3}
               </span>
-              <span className="text-slate-700">|</span>
-              <span className="text-emerald-300" title="Worlds Mastered">
+              <span className="hidden 2xl:inline text-slate-700">|</span>
+              <span className="hidden 2xl:inline text-emerald-300" title="Worlds Mastered">
                 {clearedCount}/{ALL_WORLDS.length}
               </span>
-              <span className="text-slate-700">|</span>
-              <span className="flex items-center gap-1 text-orange-400" title="Daily Streak">
+              <span className="hidden 2xl:inline text-slate-700">|</span>
+              <span className="hidden 2xl:flex items-center gap-1 text-orange-400" title="Daily Streak">
                 <Flame className="h-3.5 w-3.5" /> {streakDays}d
               </span>
             </div>
@@ -160,18 +162,18 @@ export const TopBar: React.FC<Props> = ({
             >
               <button
                 onClick={() => setLanguage('python')}
-                className={`rounded-lg px-2 sm:px-2.5 py-1 font-semibold transition cursor-pointer ${
+                className={`rounded-lg px-2 py-1 font-semibold transition cursor-pointer ${
                   preferredLanguage === 'python'
                     ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <span className="sm:hidden">Py</span>
-                <span className="hidden sm:inline">Python</span>
+                <span className="xl:hidden">Py</span>
+                <span className="hidden xl:inline">Python</span>
               </button>
               <button
                 onClick={() => setLanguage('javascript')}
-                className={`rounded-lg px-2 sm:px-2.5 py-1 font-semibold transition cursor-pointer ${
+                className={`rounded-lg px-2 py-1 font-semibold transition cursor-pointer ${
                   preferredLanguage === 'javascript'
                     ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40'
                     : 'text-slate-400 hover:text-slate-200'
@@ -184,19 +186,19 @@ export const TopBar: React.FC<Props> = ({
             <button
               onClick={toggleFxQuality}
               title="Toggle 3D Bloom & Reflections (Ultra vs Lite performance mode)"
-              className={`hidden lg:flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono-code text-[11px] font-bold transition cursor-pointer ${
+              className={`hidden xl:flex items-center gap-1 rounded-xl border px-2 py-1.5 font-mono-code text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                 fxQuality === 'ultra'
                   ? 'border-violet-400/45 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25'
                   : 'border-slate-800 bg-slate-950/80 text-slate-400 hover:text-slate-200'
               }`}
             >
-              3D: {fxQuality === 'ultra' ? 'ULTRA' : 'LITE'}
+              3D:{fxQuality === 'ultra' ? 'ULTRA' : 'LITE'}
             </button>
 
             <button
               onClick={toggleSound}
               title={soundEnabled ? 'Mute SFX' : 'Enable SFX'}
-              className="hidden md:flex rounded-xl border border-slate-800 bg-slate-950/80 p-2 text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200 cursor-pointer"
+              className="hidden md:flex rounded-xl border border-slate-800 bg-slate-950/80 p-1.5 lg:p-2 text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200 cursor-pointer"
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-slate-500" />}
             </button>
@@ -205,10 +207,10 @@ export const TopBar: React.FC<Props> = ({
               onClick={onOpenGuide}
               title="How to Navigate LeetGame & Interactive Tour"
               aria-label="Open Guide"
-              className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-2 sm:px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:border-amber-400/70 hover:bg-amber-500/20 transition cursor-pointer"
+              className="flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/10 px-2 lg:px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:border-amber-400/70 hover:bg-amber-500/20 transition cursor-pointer whitespace-nowrap"
             >
-              <HelpCircle className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Guide</span>
+              <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden lg:inline">Guide</span>
             </button>
 
             <button
@@ -216,10 +218,11 @@ export const TopBar: React.FC<Props> = ({
               onClick={onOpenSettings}
               title="Save / Download or Upload JSON Progress"
               aria-label="Save or Load Progress"
-              className="flex items-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-2 sm:px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:border-cyan-400/60 hover:bg-cyan-500/20 transition cursor-pointer"
+              className="flex items-center gap-1 rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-2 lg:px-2.5 py-1.5 text-xs font-semibold text-cyan-200 hover:border-cyan-400/60 hover:bg-cyan-500/20 transition cursor-pointer whitespace-nowrap"
             >
-              <Save className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Save / Load</span>
+              <Save className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden xl:inline">Save / Load</span>
+              <span className="hidden sm:inline xl:hidden">Save</span>
             </button>
 
             {/* Mobile Quick Controls Toggle (Stats, 3D FX, Audio) */}

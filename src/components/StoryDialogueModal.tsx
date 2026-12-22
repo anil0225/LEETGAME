@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, Sparkles, X } from 'lucide-react';
 import { ActId } from '../types/game';
@@ -10,15 +10,28 @@ interface Props {
 }
 
 export const StoryDialogueModal: React.FC<Props> = ({ act, onClose }) => {
+  useEffect(() => {
+    if (act === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [act, onClose]);
+
   if (act === null) return null;
   const chapter = ACT_STORIES[act];
   if (!chapter) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
+        onClick={(e) => e.stopPropagation()}
         className="arcane-panel relative w-full max-w-2xl overflow-hidden rounded-2xl border border-cyan-400/40 shadow-2xl"
       >
         {/* Illustrated Act Biome Banner */}

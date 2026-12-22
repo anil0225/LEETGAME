@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -61,6 +61,15 @@ export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored, onReset 
   const [pasteText, setPasteText] = useState('');
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -172,8 +181,14 @@ export const SaveModal: React.FC<Props> = ({ open, onClose, onRestored, onReset 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="arcane-panel max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl p-5 space-y-5">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="arcane-panel max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl p-5 space-y-5"
+      >
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Save className="h-5 w-5 text-cyan-400" />
