@@ -6,18 +6,29 @@ import {
   Code2,
   Copy,
   Download,
+  Eye,
+  GitBranch,
+  Layers,
   Lock,
   Search,
   Sparkles,
+  Table2,
   Zap,
 } from 'lucide-react';
 import { ALL_WORLDS, LANGUAGE_NUANCES, SYNTAX_CARDS, SYNTAX_DRILLS } from '../content/curriculum';
+import {
+  CONSTRAINT_TO_BIG_O,
+  CORE_INTERVIEW_TEMPLATES,
+  DATA_STRUCTURE_COMPLEXITY,
+  PATTERN_DECISION_TREE,
+  SORTING_AND_TRAVERSAL_REF,
+} from '../content/coreCheatSheets';
 import { useGameStore } from '../store/gameStore';
 import { generateCheatCodexMarkdown } from '../lib/cheatSheetExport';
 import { InlineMarkdown } from './InlineMarkdown';
 import { sfx } from '../lib/audio';
 
-type CodexTab = 'nuances' | 'grimoire' | 'syntax' | 'drills';
+type CodexTab = 'sheets' | 'grimoire' | 'nuances' | 'syntax' | 'drills';
 
 export const CheatCodexView: React.FC = () => {
   const store = useGameStore();
@@ -33,10 +44,12 @@ export const CheatCodexView: React.FC = () => {
     markSyntaxDrillCleared,
   } = store;
 
-  const [tab, setTab] = useState<CodexTab>('nuances');
+  const [tab, setTab] = useState<CodexTab>('sheets');
   const [drillAnswers, setDrillAnswers] = useState<Record<string, number>>({});
   const [langFilter, setLangFilter] = useState<'all' | 'python' | 'javascript'>('all');
   const [showLockedNuances, setShowLockedNuances] = useState(false);
+  const [studyModeAll, setStudyModeAll] = useState(true);
+  const [sideBySideGrimoire, setSideBySideGrimoire] = useState(true);
   const [search, setSearch] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -47,9 +60,10 @@ export const CheatCodexView: React.FC = () => {
         ALL_WORLDS,
         LANGUAGE_NUANCES,
         SYNTAX_CARDS,
-        preferredLanguage
+        preferredLanguage,
+        { studyModeAll }
       ),
-    [store, preferredLanguage]
+    [store, preferredLanguage, studyModeAll]
   );
 
   const handleCopyMarkdown = async () => {
@@ -141,8 +155,28 @@ export const CheatCodexView: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
           <button
+            onClick={() => setTab('sheets')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer ${
+              tab === 'sheets'
+                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Table2 className="h-3.5 w-3.5" /> Core Cheat Sheets (5)
+          </button>
+          <button
+            onClick={() => setTab('grimoire')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer ${
+              tab === 'grimoire'
+                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" /> 21 Patterns ({unlockedGrimoireCount}/{ALL_WORLDS.length})
+          </button>
+          <button
             onClick={() => setTab('nuances')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer ${
               tab === 'nuances'
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
                 : 'text-slate-400 hover:text-slate-200'
@@ -151,34 +185,24 @@ export const CheatCodexView: React.FC = () => {
             <AlertTriangle className="h-3.5 w-3.5" /> Language Nuances ({discoveredNuances.length}/{LANGUAGE_NUANCES.length})
           </button>
           <button
-            onClick={() => setTab('grimoire')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
-              tab === 'grimoire'
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" /> Pattern Grimoire ({unlockedGrimoireCount}/{ALL_WORLDS.length})
-          </button>
-          <button
             onClick={() => setTab('syntax')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer ${
               tab === 'syntax'
                 ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Code2 className="h-3.5 w-3.5" /> Syntax Cheat Sheet ({SYNTAX_CARDS.length})
+            <Code2 className="h-3.5 w-3.5" /> Syntax ({SYNTAX_CARDS.length})
           </button>
           <button
             onClick={() => setTab('drills')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer ${
               tab === 'drills'
                 ? 'bg-violet-500/20 text-violet-200 border border-violet-400/40'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Zap className="h-3.5 w-3.5" /> Syntax Drills ({syntaxDrillsCleared.length}/{SYNTAX_DRILLS.length})
+            <Zap className="h-3.5 w-3.5" /> Drills ({syntaxDrillsCleared.length}/{SYNTAX_DRILLS.length})
           </button>
         </div>
 
@@ -189,10 +213,187 @@ export const CheatCodexView: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter patterns, nuances, syntax..."
-            className="w-64 rounded-xl border border-slate-800 bg-slate-950/80 pl-9 pr-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
+            className="w-60 sm:w-64 rounded-xl border border-slate-800 bg-slate-950/80 pl-9 pr-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:border-cyan-400/50 focus:outline-none"
           />
         </div>
       </div>
+
+      {/* TAB 0: 5 CORE INTERVIEW CHEAT SHEETS */}
+      {tab === 'sheets' && (
+        <div className="space-y-6">
+          {/* Sheet 1: Input Constraint (N) -> Target Big-O */}
+          <section className="arcane-panel rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Table2 className="h-4 w-4 text-cyan-400" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-100">
+                1. Input Constraint (N) → Target Big-O Map
+              </h2>
+            </div>
+            <p className="text-xs text-slate-400">
+              Read the constraints first in every interview — <code>N</code> immediately eliminates brute-force approaches and reveals the required complexity class (~10⁷–10⁸ ops/sec budget).
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-cyan-300">
+                    <th className="py-2 pr-3">Input Size (N)</th>
+                    <th className="py-2 pr-3">Target Big-O</th>
+                    <th className="py-2 pr-3">Go-To Patterns</th>
+                    <th className="py-2">Interview Signal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {CONSTRAINT_TO_BIG_O.map((row) => (
+                    <tr key={row.nRange} className="hover:bg-slate-900/40">
+                      <td className="py-2.5 pr-3 font-mono-code font-bold text-amber-300 whitespace-nowrap">{row.nRange}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-emerald-300 whitespace-nowrap">{row.targetBigO}</td>
+                      <td className="py-2.5 pr-3 text-slate-200">{row.patterns}</td>
+                      <td className="py-2.5 text-slate-400">{row.signal}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Sheet 2: Data Structures Complexity Table */}
+          <section className="arcane-panel rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-amber-400" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-100">
+                2. Data Structures Complexity Reference
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-amber-300">
+                    <th className="py-2 pr-3">Structure</th>
+                    <th className="py-2 pr-3">Access</th>
+                    <th className="py-2 pr-3">Search</th>
+                    <th className="py-2 pr-3">Insert</th>
+                    <th className="py-2 pr-3">Delete</th>
+                    <th className="py-2 pr-3">Space</th>
+                    <th className="py-2">Python / JS Built-ins</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {DATA_STRUCTURE_COMPLEXITY.map((ds) => (
+                    <tr key={ds.structure} className="hover:bg-slate-900/40">
+                      <td className="py-2.5 pr-3 font-bold text-slate-100 whitespace-nowrap">{ds.structure}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-cyan-200 whitespace-nowrap">{ds.access}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-emerald-300 whitespace-nowrap">{ds.search}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-slate-200 whitespace-nowrap">{ds.insert}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-slate-200 whitespace-nowrap">{ds.delete}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-violet-300 whitespace-nowrap">{ds.space}</td>
+                      <td className="py-2.5 text-slate-400">{ds.builtins}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Sheet 3: Pattern Recognition Decision Tree */}
+          <section className="arcane-panel rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-emerald-400" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-100">
+                3. Pattern Recognition Decision Tree
+              </h2>
+            </div>
+            <div className="grid gap-2.5 md:grid-cols-2">
+              {PATTERN_DECISION_TREE.map((b) => (
+                <div key={b.usePattern} className="rounded-xl border border-slate-800 bg-slate-950/75 p-3 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-cyan-300">IF: {b.ifYouSee}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-xs font-bold text-amber-300">→ {b.usePattern}</span>
+                    <span className="rounded bg-slate-900 border border-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                      {b.anchorWorld}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">{b.why}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Sheet 4: Sorting & Tree/Graph Traversals */}
+          <section className="arcane-panel rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-violet-400" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-100">
+                4. Sorting &amp; Tree / Graph Traversal Quick Reference
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-violet-300">
+                    <th className="py-2 pr-3">Algorithm</th>
+                    <th className="py-2 pr-3">Time</th>
+                    <th className="py-2 pr-3">Space</th>
+                    <th className="py-2 pr-3">Best For</th>
+                    <th className="py-2">Key Gotcha</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {SORTING_AND_TRAVERSAL_REF.map((r) => (
+                    <tr key={r.name} className="hover:bg-slate-900/40">
+                      <td className="py-2.5 pr-3 font-bold text-slate-100 whitespace-nowrap">{r.name}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-emerald-300 whitespace-nowrap">{r.time}</td>
+                      <td className="py-2.5 pr-3 font-mono-code text-cyan-200 whitespace-nowrap">{r.space}</td>
+                      <td className="py-2.5 pr-3 text-slate-300">{r.bestFor}</td>
+                      <td className="py-2.5 text-amber-200/90">{r.notes}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Sheet 5: Core Interview Algorithm Templates */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Code2 className="h-4 w-4 text-cyan-400" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-100">
+                5. Core Algorithm Templates (Side-by-Side Python 3 + JavaScript)
+              </h2>
+            </div>
+            <div className="space-y-4">
+              {CORE_INTERVIEW_TEMPLATES.map((tpl) => (
+                <div key={tpl.id} className="arcane-panel rounded-2xl p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-100">{tpl.title}</h3>
+                      <p className="text-xs text-slate-400">{tpl.whenToUse}</p>
+                    </div>
+                    <span className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono-code text-[10px] text-emerald-300">
+                      {tpl.complexity}
+                    </span>
+                  </div>
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    <div className="rounded-xl border border-cyan-500/25 bg-[#060a13] p-3">
+                      <div className="mb-1.5 text-[10px] font-bold uppercase text-cyan-400">Python 3</div>
+                      <pre className="overflow-x-auto font-mono-code text-[11px] leading-relaxed text-cyan-100">
+                        {tpl.python}
+                      </pre>
+                    </div>
+                    <div className="rounded-xl border border-amber-500/25 bg-[#0a0906] p-3">
+                      <div className="mb-1.5 text-[10px] font-bold uppercase text-amber-400">JavaScript</div>
+                      <pre className="overflow-x-auto font-mono-code text-[11px] leading-relaxed text-amber-100">
+                        {tpl.javascript}
+                      </pre>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* TAB 1: LANGUAGE NUANCES & GOTCHAS */}
       {tab === 'nuances' && (
@@ -295,73 +496,129 @@ export const CheatCodexView: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: PATTERN GRIMOIRE */}
+      {/* TAB 2: PATTERN GRIMOIRE (with Study Mode View All + Side-by-Side Python & JS) */}
       {tab === 'grimoire' && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {ALL_WORLDS.filter((w) => {
-            if (!search.trim()) return true;
-            const q = search.toLowerCase();
-            return (
-              w.name.toLowerCase().includes(q) ||
-              w.grimoire.patternName.toLowerCase().includes(q)
-            );
-          }).map((w) => {
-            const p = worldProgress[w.id];
-            const unlocked = Boolean(p && (p.stage1Cleared || p.stage2Cleared || p.stage3Cleared));
-            const g = w.grimoire;
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-500/25 bg-cyan-500/8 px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2 text-cyan-100">
+              <Eye className="h-4 w-4 text-cyan-400 shrink-0" />
+              <span>
+                <strong>Study Mode:</strong> Browse all {ALL_WORLDS.length} canonical patterns freely for interview prep, or switch off to view only Worlds you&apos;ve conquered.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-1.5 font-semibold text-cyan-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={studyModeAll}
+                  onChange={(e) => setStudyModeAll(e.target.checked)}
+                  className="accent-cyan-400"
+                />
+                Study Mode (View All 21)
+              </label>
+              <label className="flex items-center gap-1.5 font-semibold text-amber-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={sideBySideGrimoire}
+                  onChange={(e) => setSideBySideGrimoire(e.target.checked)}
+                  className="accent-amber-400"
+                />
+                Side-by-Side Py + JS
+              </label>
+            </div>
+          </div>
 
-            return (
-              <div key={w.id} className="arcane-panel rounded-2xl p-4 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">
-                      {w.name}
+          <div className="grid gap-4 md:grid-cols-2">
+            {ALL_WORLDS.filter((w) => {
+              if (!search.trim()) return true;
+              const q = search.toLowerCase();
+              return (
+                w.name.toLowerCase().includes(q) ||
+                w.grimoire.patternName.toLowerCase().includes(q) ||
+                w.grimoire.coreInvariant.toLowerCase().includes(q)
+              );
+            }).map((w) => {
+              const p = worldProgress[w.id];
+              const conquered = Boolean(p && (p.stage1Cleared || p.stage2Cleared || p.stage3Cleared));
+              const visible = conquered || studyModeAll;
+              const g = w.grimoire;
+
+              return (
+                <div key={w.id} className="arcane-panel rounded-2xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-cyan-400">
+                        <span>{w.name}</span>
+                        {!conquered && studyModeAll && (
+                          <span className="rounded bg-cyan-500/15 border border-cyan-400/30 px-1.5 py-0.5 text-[9px] text-cyan-200">
+                            STUDY PREVIEW
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold text-slate-100">{g.patternName}</h3>
+                      <p className="text-xs text-slate-400">{g.tagline}</p>
                     </div>
-                    <h3 className="text-base font-bold text-slate-100">{g.patternName}</h3>
-                    <p className="text-xs text-slate-400">{g.tagline}</p>
+                    <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono-code text-[10px] text-emerald-300 shrink-0">
+                      {g.complexity.time}
+                    </span>
                   </div>
-                  <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono-code text-[10px] text-emerald-300">
-                    {g.complexity.time}
-                  </span>
+
+                  {!visible ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-xs text-slate-500">
+                      <Lock className="h-4 w-4" /> Complete any stage in <strong>{w.name}</strong> (or toggle Study Mode above) to view this Pattern Rune Card.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="text-xs text-slate-200">
+                        <strong className="text-amber-300">Core Invariant:</strong>{' '}
+                        <InlineMarkdown text={g.coreInvariant} />
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {g.triggerSignals.map((sig, i) => (
+                          <span
+                            key={i}
+                            className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200"
+                          >
+                            {sig}
+                          </span>
+                        ))}
+                      </div>
+                      {sideBySideGrimoire ? (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="rounded-xl border border-cyan-500/25 bg-[#060a13] p-2.5">
+                            <div className="mb-1 text-[10px] font-bold uppercase text-cyan-400">Python 3</div>
+                            <pre className="overflow-x-auto font-mono-code text-[10.5px] text-cyan-100">
+                              {g.template.python.trim()}
+                            </pre>
+                          </div>
+                          <div className="rounded-xl border border-amber-500/25 bg-[#0a0906] p-2.5">
+                            <div className="mb-1 text-[10px] font-bold uppercase text-amber-400">JavaScript</div>
+                            <pre className="overflow-x-auto font-mono-code text-[10.5px] text-amber-100">
+                              {g.template.javascript.trim()}
+                            </pre>
+                          </div>
+                        </div>
+                      ) : (
+                        <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#060911] p-3 font-mono-code text-[11px] text-cyan-200">
+                          {g.template[preferredLanguage]}
+                        </pre>
+                      )}
+                      <div className="text-[11px] text-rose-300">
+                        <strong>Watch out:</strong> <InlineMarkdown text={g.pitfalls.join(' • ')} />
+                      </div>
+                      <input
+                        type="text"
+                        value={userNotes[w.id] || ''}
+                        onChange={(e) => setUserNote(w.id, e.target.value)}
+                        placeholder="Jot your personal takeaway for this pattern..."
+                        className="w-full rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-cyan-400/40 focus:outline-none"
+                      />
+                    </>
+                  )}
                 </div>
-
-                {!unlocked ? (
-                  <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-xs text-slate-500">
-                    <Lock className="h-4 w-4" /> Complete any stage in <strong>{w.name}</strong> to unseal this Pattern Rune Card.
-                  </div>
-                ) : (
-                  <>
-                    <div className="text-xs text-slate-200">
-                      <strong className="text-amber-300">Core Invariant:</strong> {g.coreInvariant}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {g.triggerSignals.map((sig, i) => (
-                        <span
-                          key={i}
-                          className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200"
-                        >
-                          {sig}
-                        </span>
-                      ))}
-                    </div>
-                    <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#060911] p-3 font-mono-code text-[11px] text-cyan-200">
-                      {g.template[preferredLanguage]}
-                    </pre>
-                    <div className="text-[11px] text-rose-300">
-                      <strong>Watch out:</strong> {g.pitfalls.join(' • ')}
-                    </div>
-                    <input
-                      type="text"
-                      value={userNotes[w.id] || ''}
-                      onChange={(e) => setUserNote(w.id, e.target.value)}
-                      placeholder="Jot your personal takeaway for this pattern..."
-                      className="w-full rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-cyan-400/40 focus:outline-none"
-                    />
-                  </>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 

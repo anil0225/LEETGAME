@@ -235,4 +235,21 @@ describe('v2 Mastery Systems — Profiler, Custom Oracle, Re-Forge Gate & Save C
     useGameStore.getState().resetWorld('arrays-hashing');
     expect(useGameStore.getState().worldProgress['arrays-hashing']).toBeUndefined();
   });
+
+  it('exports Cheat Codex Markdown with fenced multiline code blocks, Study Mode 21 patterns, and Big-O tables', () => {
+    useGameStore.getState().resetProgress();
+    const md = generateCheatCodexMarkdown(
+      useGameStore.getState(),
+      ALL_WORLDS,
+      LANGUAGE_NUANCES,
+      SYNTAX_CARDS,
+      'python',
+      { studyModeAll: true }
+    );
+    expect(md).toContain('Complete Pattern Grimoire (21/21 Worlds)');
+    expect(md).toContain('```python\n');
+    expect(md).not.toContain(' ; ');
+    expect(md).toContain('Input Constraint (N) → Target Big-O Reference');
+    expect(md).toContain('Data Structures Complexity Reference');
+  });
 });
