@@ -121,7 +121,7 @@ export const SkillTreeMap: React.FC<Props> = ({
               </button>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-100">
-              Restore the Shattered Lattice. Solve Any LeetCode Problem.
+              Restore the Shattered Lattice. Master Any Coding Interview.
             </h1>
             <p className="text-sm leading-relaxed text-slate-300">
               Train through <strong>Live 3D Visual Labs</strong>, <strong>Tactical Loadouts</strong>,{' '}

@@ -13,6 +13,8 @@ import { StoryDialogueModal } from './components/StoryDialogueModal';
 import { SaveModal } from './components/SaveModal';
 import { StarterTrack, WelcomeGuideModal } from './components/WelcomeGuideModal';
 import { SpotlightTour } from './components/SpotlightTour';
+import { Footer } from './components/Footer';
+import { LegalDocType, LegalModal } from './components/LegalModal';
 
 export const App: React.FC = () => {
   const {
@@ -32,6 +34,7 @@ export const App: React.FC = () => {
   const [storyAct, setStoryAct] = useState<ActId | null>(null);
   const [guideOpen, setGuideOpen] = useState<boolean>(() => xp === 0 && !onboardingDismissed);
   const [tourActive, setTourActive] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<LegalDocType>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -136,6 +139,14 @@ export const App: React.FC = () => {
 
         {view === 'codex' && <CheatCodexView />}
       </main>
+
+      <Footer
+        onOpenGuide={() => setGuideOpen(true)}
+        onOpenCodex={() => setView('codex')}
+        onOpenLegal={(doc) => setLegalDoc(doc)}
+      />
+
+      <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
 
       <StoryDialogueModal act={storyAct} onClose={() => setStoryAct(null)} />
 
