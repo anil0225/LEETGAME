@@ -6,6 +6,7 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Share2,
   Shield,
   Sparkles,
   Timer,
@@ -17,6 +18,11 @@ import { useGameStore } from '../store/gameStore';
 import { runBossCode } from '../runners/codeRunner';
 import { CodeEditor } from './CodeEditor';
 import { InlineMarkdown } from './InlineMarkdown';
+import {
+  buildLinkedInShareUrl,
+  buildXShareUrl,
+  formatMockInterviewShareText,
+} from '../lib/shareCards';
 import { sfx } from '../lib/audio';
 
 type TrackId = 'warmup' | 'standard' | 'senior';
@@ -74,6 +80,7 @@ export const InterviewCrucibleView: React.FC = () => {
   const [running, setRunning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [startedAtSec, setStartedAtSec] = useState(0);
+  const [copiedVerdict, setCopiedVerdict] = useState(false);
   const [latestRecord, setLatestRecord] = useState<{ record: InterviewRecord; xpEarned: number } | null>(null);
 
   const startInterview = (track: TrackConfig) => {
@@ -311,10 +318,56 @@ export const InterviewCrucibleView: React.FC = () => {
             })}
           </div>
 
-          <div className="pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            {(() => {
+              const shareText = formatMockInterviewShareText({
+                verdict: record.verdict,
+                score: record.score,
+                solvedCount: record.solvedCount,
+                totalProblems: record.totalProblems,
+                track: record.track,
+                strictMode: record.strictMode,
+              });
+              return (
+                <>
+                  <button
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(shareText);
+                        sfx.victory(soundEnabled);
+                        setCopiedVerdict(true);
+                        window.setTimeout(() => setCopiedVerdict(false), 2200);
+                      } catch {
+                        // Ignore clipboard failure
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 px-4 py-2.5 text-xs font-bold text-amber-100 hover:bg-amber-500/30 cursor-pointer"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    {copiedVerdict ? 'Verdict Copied!' : 'Copy Verdict Card'}
+                  </button>
+                  <a
+                    href={buildXShareUrl(shareText)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-4 py-2.5 text-xs font-bold text-cyan-100 hover:bg-cyan-500/25"
+                  >
+                    Share on X
+                  </a>
+                  <a
+                    href={buildLinkedInShareUrl()}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-cyan-400/40"
+                  >
+                    LinkedIn
+                  </a>
+                </>
+              );
+            })()}
             <button
               onClick={() => setPhase('lobby')}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/60 bg-cyan-500/20 px-6 py-2.5 text-xs font-bold text-cyan-100 hover:bg-cyan-500/30 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/60 bg-cyan-500/20 px-5 py-2.5 text-xs font-bold text-cyan-100 hover:bg-cyan-500/30 cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" /> Back to Interview Lobby
             </button>

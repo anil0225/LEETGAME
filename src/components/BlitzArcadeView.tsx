@@ -9,6 +9,7 @@ import {
   Link2,
   Play,
   RotateCcw,
+  Share2,
   Shield,
   Sparkles,
   Swords,
@@ -27,6 +28,11 @@ import {
   getDailyBlitzNumber,
   getUtcDateKey,
 } from '../lib/dailySeed';
+import {
+  buildLinkedInShareUrl,
+  buildXShareUrl,
+  formatDailyBlitzShareText,
+} from '../lib/shareCards';
 import { createArcanePipeline, neonCoreMat } from './three/arcanePipeline';
 import { buildBitFamiliar, buildBlitzDrone, buildRunesmithHero } from './three/arcaneSculptures';
 
@@ -145,6 +151,7 @@ export const BlitzArcadeView: React.FC<Props> = ({ initialChallenge, onClearChal
   const [maxStreak, setMaxStreak] = useState(0);
   const [outcomes, setOutcomes] = useState<('hit' | 'miss')[]>([]);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
+  const [copiedScoreCard, setCopiedScoreCard] = useState(false);
   const waveIdxRef = useRef(0);
   const outcomesRef = useRef<('hit' | 'miss')[]>([]);
 
@@ -207,6 +214,7 @@ export const BlitzArcadeView: React.FC<Props> = ({ initialChallenge, onClearChal
     outcomesRef.current = [];
     setOutcomes([]);
     setCopiedChallenge(false);
+    setCopiedScoreCard(false);
     setPhase('playing');
     setTimeLeft(60);
     setHearts(3);
@@ -218,6 +226,27 @@ export const BlitzArcadeView: React.FC<Props> = ({ initialChallenge, onClearChal
     fxRef.current.playing = true;
     fxRef.current.meteorSpeed = 0.052;
     pickNextPrompt(undefined, targetMode);
+  };
+
+  const blitzShareText = formatDailyBlitzShareText({
+    blitzNumber: activeBlitzNumber,
+    dateKey: activeDateKey,
+    score,
+    maxStreak,
+    heartsLeft: hearts,
+    outcomes,
+    isDaily: mode === 'daily',
+  });
+
+  const handleCopyScoreCard = async () => {
+    try {
+      await navigator.clipboard.writeText(blitzShareText);
+      sfx.victory(soundEnabled);
+      setCopiedScoreCard(true);
+      window.setTimeout(() => setCopiedScoreCard(false), 2200);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
   };
 
   const handleCopyChallengeLink = async () => {
@@ -753,13 +782,38 @@ export const BlitzArcadeView: React.FC<Props> = ({ initialChallenge, onClearChal
               >
                 <RotateCcw className="h-4 w-4" /> Play Again
               </button>
+              <button
+                onClick={handleCopyScoreCard}
+                className="flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 px-4 py-2 text-xs sm:text-sm font-bold text-amber-100 hover:bg-amber-500/30 cursor-pointer"
+              >
+                {copiedScoreCard ? <Check className="h-4 w-4 text-emerald-400" /> : <Share2 className="h-4 w-4" />}
+                {copiedScoreCard ? 'Score Card Copied!' : 'Copy Score Card'}
+              </button>
+              <a
+                href={buildXShareUrl(blitzShareText)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/25"
+              >
+                Share on X
+              </a>
+              <a
+                href={buildLinkedInShareUrl(
+                  mode === 'daily' ? buildBlitzChallengeUrl(activeDateKey, score) : undefined
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/40"
+              >
+                LinkedIn
+              </a>
               {mode === 'daily' && (
                 <button
                   onClick={handleCopyChallengeLink}
-                  className="flex items-center gap-1.5 rounded-xl border border-cyan-400/60 bg-cyan-500/20 px-4 py-2 text-xs sm:text-sm font-bold text-cyan-100 hover:bg-cyan-500/30 cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-xl border border-violet-400/50 bg-violet-500/15 px-3.5 py-2 text-xs font-bold text-violet-100 hover:bg-violet-500/25 cursor-pointer"
                 >
-                  {copiedChallenge ? <Check className="h-4 w-4 text-emerald-400" /> : <Link2 className="h-4 w-4" />}
-                  {copiedChallenge ? 'Challenge Link Copied!' : 'Copy Friend Challenge Link'}
+                  {copiedChallenge ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {copiedChallenge ? 'Link Copied!' : 'Challenge URL'}
                 </button>
               )}
             </div>

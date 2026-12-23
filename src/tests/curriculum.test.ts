@@ -20,6 +20,11 @@ import {
   getDailyBlitzNumber,
   parseBlitzChallengeParams,
 } from '../lib/dailySeed';
+import {
+  formatBossVictoryShareText,
+  formatDailyBlitzShareText,
+  formatMockInterviewShareText,
+} from '../lib/shareCards';
 import { useGameStore } from '../store/gameStore';
 
 describe('LeetGame v2 Curriculum & DAG Integrity', () => {
@@ -280,5 +285,43 @@ describe('v2 Mastery Systems — Profiler, Custom Oracle, Re-Forge Gate & Save C
       fromName: 'Alex',
     });
     expect(parseBlitzChallengeParams('')).toBeNull();
+  });
+
+  it('formats spoiler-free share cards for Daily Blitz, Boss Victory, and Mock Interview', () => {
+    const blitzCard = formatDailyBlitzShareText({
+      blitzNumber: 22,
+      dateKey: '2026-12-22',
+      score: 2450,
+      maxStreak: 14,
+      heartsLeft: 2,
+      outcomes: ['hit', 'hit', 'miss', 'hit'],
+      isDaily: true,
+    });
+    expect(blitzCard).toContain('LEETGAME Daily Blitz #22');
+    expect(blitzCard).toContain('🟢🟢🔴🟢');
+    expect(blitzCard).toContain('❤️❤️🖤');
+    expect(blitzCard).toContain('blitz=2026-12-22&target=2450');
+
+    const bossCard = formatBossVictoryShareText({
+      problemTitle: 'Two Sum',
+      starsEarned: 3,
+      estimatedComplexity: 'O(N)',
+      scaleMs: 5.6,
+      language: 'python',
+      hintsUsed: 0,
+    });
+    expect(bossCard).toContain('Boss Slain: Two Sum ★★★');
+    expect(bossCard).toContain('🟩 Correctness | 🟦 Edge Cases | 🟪 Big-O: O(N) (5.6ms)');
+
+    const mockCard = formatMockInterviewShareText({
+      verdict: 'Strong Hire',
+      score: 94,
+      solvedCount: 2,
+      totalProblems: 2,
+      track: 'standard',
+      strictMode: true,
+    });
+    expect(mockCard).toContain('Strong Hire (94/100)');
+    expect(mockCard).toContain('Solved: 2/2 Blind Problems');
   });
 });

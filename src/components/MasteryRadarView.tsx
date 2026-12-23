@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
-import { Activity, ArrowRight, Flame, ShieldAlert, Sparkles, Target, Trophy } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Activity, ArrowRight, Check, Download, Flame, ShieldAlert, Sparkles, Target, Trophy } from 'lucide-react';
 import { PillarCategory, WorldId } from '../types/game';
 import { ALL_BOSS_ENTRIES, ALL_WORLDS, SYNTAX_DRILLS } from '../content/curriculum';
 import { PILLAR_META, WORLD_TO_PILLAR, getPlayerTitle } from '../content/storyCampaign';
 import { useGameStore } from '../store/gameStore';
+import { downloadMasteryRadarPng } from '../lib/shareCards';
+import { sfx } from '../lib/audio';
 
 interface Props {
   onJumpToWorld: (worldId: WorldId) => void;
@@ -17,12 +19,15 @@ export const MasteryRadarView: React.FC<Props> = ({
   onJumpToInterview,
 }) => {
   const {
+    xp,
+    soundEnabled,
     worldProgress,
     patternStats = {},
     interviewHistory = [],
     syntaxDrillsCleared = [],
     blitzHighScore = 0,
   } = useGameStore();
+  const [pngExported, setPngExported] = useState(false);
 
   const rank = getPlayerTitle(worldProgress);
 
@@ -80,11 +85,32 @@ export const MasteryRadarView: React.FC<Props> = ({
     .join(' ');
 
   const totalFlagshipCleared = ALL_WORLDS.filter((w) => worldProgress[w.id]?.stage3Cleared).length;
+  const totalStarsEarned = ALL_WORLDS.reduce((acc, w) => acc + (worldProgress[w.id]?.stars || 0), 0);
   const totalBounties = ALL_BOSS_ENTRIES.filter((e) => e.isBounty).length;
   const totalBountiesCleared = ALL_WORLDS.reduce(
     (acc, w) => acc + Object.values(worldProgress[w.id]?.bountyStars || {}).filter((s) => s > 0).length,
     0
   );
+
+  const handleDownloadRadarPng = () => {
+    const ok = downloadMasteryRadarPng({
+      rankTitle: rank.title,
+      xp,
+      totalStars: totalStarsEarned,
+      maxStars: ALL_WORLDS.length * 3,
+      worldsCleared: totalFlagshipCleared,
+      totalWorlds: ALL_WORLDS.length,
+      bountiesCleared: totalBountiesCleared,
+      totalBounties,
+      blitzHighScore,
+      pillars: pillarScores.map((p) => ({ label: p.shortLabel, score: p.score })),
+    });
+    if (ok) {
+      sfx.victory(soundEnabled);
+      setPngExported(true);
+      window.setTimeout(() => setPngExported(false), 2400);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
@@ -109,6 +135,15 @@ export const MasteryRadarView: React.FC<Props> = ({
             <p className="text-xs text-slate-400">
               Tracks your mastery across all 8 DSA Pillars, 44 Bosses &amp; Bounties, Blitz accuracy, and Shield II/III telemetry.
             </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button
+                onClick={handleDownloadRadarPng}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/60 bg-gradient-to-r from-cyan-500/25 to-emerald-500/25 px-3.5 py-1.5 text-xs font-bold text-cyan-100 hover:brightness-110 arcane-glow-cyan cursor-pointer"
+              >
+                {pngExported ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Download className="h-3.5 w-3.5" />}
+                {pngExported ? 'Readiness Card PNG Downloaded!' : 'Download Readiness Card (PNG)'}
+              </button>
+            </div>
           </div>
         </div>
 

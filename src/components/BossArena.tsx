@@ -12,6 +12,7 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Share2,
   Sparkles,
   Star,
   Swords,
@@ -28,6 +29,7 @@ import { CodeEditor } from './CodeEditor';
 import { Boss3DStage } from './three/Boss3DStage';
 import { ComplexityChart } from './ComplexityChart';
 import { InlineMarkdown } from './InlineMarkdown';
+import { buildXShareUrl, formatBossVictoryShareText } from '../lib/shareCards';
 import { sfx } from '../lib/audio';
 
 interface Props {
@@ -107,6 +109,7 @@ export const BossArena: React.FC<Props> = ({
     reforgeRequired?: boolean;
   } | null>(null);
   const [liveNuanceAlert, setLiveNuanceAlert] = useState<string[]>([]);
+  const [copiedBossShare, setCopiedBossShare] = useState(false);
 
   // Custom Testcase Auto-Oracle state
   const [customArgsText, setCustomArgsText] = useState<string>(() =>
@@ -415,6 +418,45 @@ export const BossArena: React.FC<Props> = ({
                     Next World: {nextRecommendedWorld.name} <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
+                {(() => {
+                  const bossShare = formatBossVictoryShareText({
+                    problemTitle: boss.problemTitle,
+                    starsEarned: victoryInfo.starsEarned,
+                    estimatedComplexity:
+                      result?.complexityProfile?.estimatedClass || boss.expectedComplexity.time,
+                    scaleMs: result?.shields[2]?.totalMs,
+                    language: lang,
+                    hintsUsed: unlockedHintTier,
+                  });
+                  return (
+                    <>
+                      <button
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(bossShare);
+                            sfx.victory(soundEnabled);
+                            setCopiedBossShare(true);
+                            window.setTimeout(() => setCopiedBossShare(false), 2200);
+                          } catch {
+                            // Ignore clipboard failure
+                          }
+                        }}
+                        className="flex items-center gap-1.5 rounded-xl border border-violet-400/55 bg-violet-500/20 px-3.5 py-2 text-xs font-bold text-violet-100 hover:bg-violet-500/30 cursor-pointer"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        {copiedBossShare ? 'Share Card Copied!' : 'Share Boss Kill'}
+                      </button>
+                      <a
+                        href={buildXShareUrl(bossShare)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900/90 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/50"
+                      >
+                        X
+                      </a>
+                    </>
+                  );
+                })()}
                 <button
                   onClick={onOpenCodex}
                   className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/30 cursor-pointer"
