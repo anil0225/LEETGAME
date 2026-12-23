@@ -54,7 +54,7 @@ export const TopBar: React.FC<Props> = ({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-cyan-500/20 bg-[#070b14]/92 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3">
+        <div className="mx-auto flex max-w-7xl 2xl:max-w-[1480px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3">
           {/* Brand */}
           <button
             onClick={() => onNavigate('map')}
@@ -76,7 +76,7 @@ export const TopBar: React.FC<Props> = ({
           {/* Desktop Primary Nav */}
           <nav
             data-tour="modes"
-            className="hidden md:flex items-center gap-1 lg:gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-1 shrink-0"
+            className="hidden md:flex items-center gap-0.5 lg:gap-1 2xl:gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-1 shrink-0"
           >
             <button
               onClick={() => onNavigate('map')}
@@ -86,7 +86,9 @@ export const TopBar: React.FC<Props> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <MapIcon className="h-3.5 w-3.5 shrink-0" /> Skill Tree
+              <MapIcon className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden lg:inline">Skill Tree</span>
+              <span className="lg:hidden">Map</span>
             </button>
             <button
               onClick={() => onNavigate('blitz')}
@@ -96,7 +98,9 @@ export const TopBar: React.FC<Props> = ({
                   : 'text-rose-300/90 hover:text-rose-200'
               }`}
             >
-              <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" /> Blitz 3D
+              <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span className="hidden lg:inline">Blitz 3D</span>
+              <span className="lg:hidden">Blitz</span>
             </button>
             <button
               onClick={() => onNavigate('interview')}
@@ -106,7 +110,9 @@ export const TopBar: React.FC<Props> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Timer className="h-3.5 w-3.5 text-violet-400 shrink-0" /> Interview
+              <Timer className="h-3.5 w-3.5 text-violet-400 shrink-0" />
+              <span className="hidden lg:inline">Interview</span>
+              <span className="lg:hidden">Mock</span>
             </button>
             <button
               onClick={() => onNavigate('radar')}
@@ -127,8 +133,8 @@ export const TopBar: React.FC<Props> = ({
               }`}
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden lg:inline">Cheat Codex</span>
-              <span className="lg:hidden">Codex</span>
+              <span className="hidden xl:inline">Cheat Codex</span>
+              <span className="xl:hidden">Codex</span>
               <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono-code text-[10px] text-amber-300">
                 {discoveredNuances.length}
               </span>
